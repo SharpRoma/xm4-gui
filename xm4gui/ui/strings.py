@@ -7,8 +7,13 @@ import os
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
 
 EN = {
-    "app_title": "XM4 Controls 1.3.7",
+    "app_title": "XM4 Controls 1.3.8",
     "language": "Interface language",
+    "theme": "Appearance",
+    "theme_system": "System",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
+    "log_filter": "Warnings and errors",
     "compare": "Compare with backup",
     "compare_select": "Select a reference NVDM backup",
     "compare_result": "NVDM comparison",
@@ -94,8 +99,13 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 1.3.7",
+    "app_title": "XM4 Controls 1.3.8",
     "language": "Язык интерфейса",
+    "theme": "Тема оформления",
+    "theme_system": "Системная",
+    "theme_light": "Светлая",
+    "theme_dark": "Тёмная",
+    "log_filter": "Предупреждения и ошибки",
     "compare": "Сравнить с бэкапом",
     "compare_select": "Выберите исходный бэкап NVDM",
     "compare_result": "Сравнение NVDM",

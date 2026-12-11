@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from itertools import islice
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -31,6 +32,8 @@ FLASH_STAGES = ["connect", "erase", "program", "verify", "commit", "reconnect"]
 # Throughput measured on a real headset (~2.7 KB/s), used for the time estimate in the dialog.
 EXPECTED_KB_PER_S = 2.7
 
+
+THEMES = {"system": Qt.ColorScheme.Unknown, "light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark}
 
 STATUS_COLORS = {"status_yes": "#27ae60", "status_warning": "#e6ad19", "status_no": "#c0392b"}
 
@@ -115,7 +118,7 @@ class MainWindow(QMainWindow):
         self.backup_done = False
         self.worker: Optional[Worker] = None
         self.busy: Optional[str] = None
-        self.log_lines: list[str] = []
+        self.log_entries: list[tuple[str, LogLevel]] = []
         self.expanded_height: Optional[int] = None
         self.expanded_sizes: list[int] = []
 
@@ -126,6 +129,7 @@ class MainWindow(QMainWindow):
         controls = QVBoxLayout(self.controls_panel)
         controls.setContentsMargins(0, 0, 0, 0)
         controls.setAlignment(Qt.AlignmentFlag.AlignTop)
+        controls.addLayout(self._build_appearance_row())
         controls.addWidget(self._build_headset_box())
         controls.addWidget(self._build_nvdm_box())
         controls.addWidget(self._build_update_box())
@@ -143,6 +147,7 @@ class MainWindow(QMainWindow):
         root.addWidget(self.progress_panel)
         self._reset_progress()
         self.setCentralWidget(central)
+        QApplication.instance().paletteChanged.connect(self._refresh_theme, Qt.ConnectionType.QueuedConnection)
         self.controls_panel.installEventFilter(self)
         central.installEventFilter(self)
         self.resize(680, self._compact_height())
@@ -162,6 +167,8 @@ class MainWindow(QMainWindow):
         self.settings.setValue("language", self.language)
         for setter, key, suffix in self.text_bindings:
             setter(t(key) + suffix)
+        for index in range(self.theme_picker.count()):
+            self.theme_picker.setItemText(index, t("theme_" + self.theme_picker.itemData(index)))
         self._show_firmware()
         self._show_status()
         self._update_firmware_link()
@@ -170,8 +177,49 @@ class MainWindow(QMainWindow):
         if self.last_progress is not None:
             self._on_progress(self.last_progress)
 
+    def _change_theme(self) -> None:
+        theme = self.theme_picker.currentData()
+        QApplication.styleHints().setColorScheme(THEMES[theme])
+        self.settings.setValue("theme", theme)
+
+    def _refresh_theme(self) -> None:
+        # Qt resolves palette(...) in style sheets at polish time.
+        central = self.centralWidget()
+        central.setStyleSheet("")
+        central.setStyleSheet(PANEL_STYLE)
+        self._update_firmware_link()
+        self._show_firmware()
+        self.allow_unknown.setStyleSheet("color: " + self._theme_ink("#c0392b", "#ff8e88"))
+
+    @staticmethod
+    def _theme_ink(light: str, dark: str) -> str:
+        return dark if QApplication.palette().base().color().lightness() < 128 else light
+
     def _update_firmware_link(self) -> None:
-        self.firmware_link.setText(f'<a href="{t("where_fw_url")}">{t("where_fw")}</a>')
+        color = self._theme_ink("#175fbf", "#84baff")
+        self.firmware_link.setText(f'<a style="color: {color}" href="{t("where_fw_url")}">{t("where_fw")}</a>')
+
+    def _build_appearance_row(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.addStretch()
+        self.theme_picker = QComboBox()
+        for theme in THEMES:
+            self.theme_picker.addItem(t("theme_" + theme), theme)
+        theme_index = self.theme_picker.findData(self.settings.value("theme", "system"))
+        self.theme_picker.setCurrentIndex(max(0, theme_index))
+        QApplication.styleHints().setColorScheme(THEMES[self.theme_picker.currentData()])
+        self._bind_text(self.theme_picker.setAccessibleName, "theme")
+        self._bind_text(self.theme_picker.setToolTip, "theme")
+        self.theme_picker.currentIndexChanged.connect(self._change_theme)
+        row.addWidget(self.theme_picker)
+        self.language_picker = QComboBox()
+        self.language_picker.addItems(["RU", "EN"])
+        self.language_picker.setCurrentText(self.language.upper())
+        self._bind_text(self.language_picker.setAccessibleName, "language")
+        self._bind_text(self.language_picker.setToolTip, "language")
+        self.language_picker.currentTextChanged.connect(self._change_language)
+        row.addWidget(self.language_picker)
+        return row
 
     def _build_headset_box(self) -> QGroupBox:
         box = QGroupBox()
@@ -185,13 +233,6 @@ class MainWindow(QMainWindow):
         self.refresh_btn.clicked.connect(self.refresh)
         row.addWidget(self.device_combo, 1)
         row.addWidget(self.refresh_btn)
-        self.language_picker = QComboBox()
-        self.language_picker.addItems(["RU", "EN"])
-        self.language_picker.setCurrentText(self.language.upper())
-        self._bind_text(self.language_picker.setAccessibleName, "language")
-        self._bind_text(self.language_picker.setToolTip, "language")
-        self.language_picker.currentTextChanged.connect(self._change_language)
-        row.addWidget(self.language_picker)
         lay.addLayout(row)
 
         self.fw_label = QLabel(t("unknown"))
@@ -279,7 +320,7 @@ class MainWindow(QMainWindow):
         lay.addLayout(file_row)
         self.allow_unknown = QCheckBox(box)
         self._bind_text(self.allow_unknown.setText, "allow_unknown")
-        self.allow_unknown.setStyleSheet("color: #c0392b;")
+        self.allow_unknown.setStyleSheet("color: " + self._theme_ink("#c0392b", "#ff8e88"))
         # Use the same layout origin and native indicator/text columns in every row.
         self.allow_unknown.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         self.allow_unknown.clicked.connect(self._on_allow_unknown)
@@ -366,6 +407,10 @@ class MainWindow(QMainWindow):
         self._bind_text(save.setText, "save_log")
         save.clicked.connect(self._save_log)
         row.addWidget(self.log_toggle)
+        self.log_filter = QCheckBox()
+        self._bind_text(self.log_filter.setText, "log_filter")
+        self.log_filter.hide()
+        self.log_filter.toggled.connect(self._filter_log)
         row.addStretch(1)
         self.copy_btn = QPushButton()
         self._bind_text(self.copy_btn.setText, "copy_log")
@@ -374,6 +419,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.copy_btn)
         row.addWidget(save)
         lay.addLayout(row)
+        lay.addWidget(self.log_filter)
         self.log_view = LogView()
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(5000)
@@ -484,8 +530,16 @@ class MainWindow(QMainWindow):
         stamp = datetime.datetime.now().strftime("%H:%M:%S")
         for line in text.splitlines() or [""]:
             entry = f"{stamp}  {line}"
-            self.log_lines.append(entry)
-            self.log_view.append_entry(entry, level)
+            self.log_entries.append((entry, level))
+            if not self.log_filter.isChecked() or level in ("warning", "error"):
+                self.log_view.append_entry(entry, level)
+
+    def _filter_log(self, warnings_only: bool) -> None:
+        latest = reversed(self.log_entries)
+        matches = (entry for entry in latest if not warnings_only or entry[1] in ("warning", "error"))
+        visible = list(islice(matches, self.log_view.maximumBlockCount() or None))
+        visible.reverse()
+        self.log_view.show_entries(visible)
 
     # ---------- headset ----------
 
@@ -666,7 +720,7 @@ class MainWindow(QMainWindow):
         self.identity_label.show()
         if self.fw_known:
             self.identity_label.setText(t("fw_known", model=self.fw_known.model, version=self.fw_known.version))
-            self.identity_label.setStyleSheet("color: #27ae60;")
+            self.identity_label.setStyleSheet("color: " + self._theme_ink("#197144", "#73d79d"))
         else:
             self.identity_label.setText(t("fw_unknown"))
             self.identity_label.setStyleSheet("color: palette(text);")
@@ -813,6 +867,7 @@ class MainWindow(QMainWindow):
         if not shown:
             self.expanded_sizes = self.splitter.sizes()
             self.expanded_height = self.height()
+        self.log_filter.setVisible(shown)
         self.copy_btn.setVisible(shown)
         self.log_view.setVisible(shown)
         self.log_toggle.setArrowType(Qt.ArrowType.DownArrow if shown else Qt.ArrowType.RightArrow)
@@ -822,18 +877,19 @@ class MainWindow(QMainWindow):
             pane.setMaximumHeight(16777215)  # Qt's QWIDGETSIZE_MAX
             self.log_view.setMinimumHeight(120)
             controls_height = self.controls_panel.sizeHint().height()
+            filter_height = self.log_filter.sizeHint().height() + pane.layout().spacing()
             if not self.isMaximized() and not self.isFullScreen():
-                target = self.expanded_height or controls_height + 284
+                target = self.expanded_height or controls_height + 284 + filter_height
                 self.resize(self.width(), min(target, self._screen_height()))
             available = self.splitter.height() - self.splitter.handleWidth()
-            top = min(controls_height, max(1, available - 213))
+            top = min(controls_height, max(1, available - 213 - filter_height))
             self.splitter.setSizes(self.expanded_sizes or [top, available - top])
         else:
             pane.setMaximumHeight(pane.sizeHint().height())
             self._fit_collapsed()
 
     def _log_text(self) -> str:
-        return "\n".join(self.log_lines) + "\n"
+        return "\n".join(text for text, _ in self.log_entries) + "\n"
 
     def _copy_log(self) -> None:
         QApplication.clipboard().setText(self._log_text())

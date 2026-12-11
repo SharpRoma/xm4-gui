@@ -127,8 +127,8 @@ def test_compare_button_reads_and_displays_active_changes(window, qtbot, tmp_pat
     dialog = window.findChild(QDialog)
     assert dialog.isVisible()
     assert "config/setting" in dialog.findChild(QPlainTextEdit).toPlainText()
-    assert any("Changed: 1" in line for line in window.log_lines)
-    assert not any("data-to-keep-private" in line for line in window.log_lines)
+    assert "Changed: 1" in window._log_text()
+    assert "data-to-keep-private" not in window._log_text()
     assert not window.backup_done
     dialog.accept()
 
@@ -325,3 +325,52 @@ def test_log_highlights_events_and_keeps_copy_plain(window, qtbot):
     window.copy_btn.click()
     assert QApplication.clipboard().text() == view.toPlainText() + "\n"
     assert "    TimeoutError: <timeout>" in view.toPlainText()
+
+
+def test_filter_keeps_full_export_and_receives_live_events(window, qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    window.show()
+    assert not window.log_filter.isVisible()
+    window.log_toggle.click()
+    assert window.log_filter.isVisible()
+    window.log_view.setMaximumBlockCount(3)
+    window.append_log("earlier warning", "warning")
+    for n in range(5):
+        window.append_log(f"normal {n}")
+    window.log_filter.click()
+    assert "earlier warning" in window.log_view.toPlainText()
+    assert "normal" not in window.log_view.toPlainText()
+    window.append_log("completed", "success")
+    window.append_log("failure\n    details", "error")
+    filtered = window.log_view.toPlainText()
+    assert "completed" not in filtered
+    assert "failure" in filtered and "    details" in filtered
+    assert window.log_view.document().lastBlock().layout().formats()
+    window.copy_btn.click()
+    target = tmp_path / "session.log"
+    monkeypatch.setattr(main_window.QFileDialog, "getSaveFileName", lambda *args: (str(target), ""))
+    window._save_log()
+    exported = target.read_text()
+    assert exported == QApplication.clipboard().text()
+    assert all(text in exported for text in ("earlier warning", "normal 0", "normal 4", "completed", "failure", "    details"))
+    window.log_toggle.click()
+    window.log_toggle.click()
+    assert window.log_filter.isChecked()
+    window.log_filter.click()
+    assert "completed" in window.log_view.toPlainText()
+
+
+def test_theme_selection_persists_across_language_and_restart(window, qtbot):
+    picker = window.theme_picker
+    assert picker.currentData() == "system"
+    picker.setCurrentIndex(picker.findData("dark"))
+    window.language_picker.setCurrentText("RU")
+    assert picker.currentText() == "Тёмная"
+    other = main_window.MainWindow()
+    qtbot.addWidget(other)
+    qtbot.waitUntil(lambda: other.busy is None)
+    assert other.theme_picker.currentData() == "dark"
+    other.theme_picker.setCurrentIndex(other.theme_picker.findData("light"))
+    assert other.settings.value("theme") == "light"
+    other.theme_picker.setCurrentIndex(other.theme_picker.findData("system"))

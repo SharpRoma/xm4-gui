@@ -2,7 +2,7 @@
 
 Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui). [English below](#english).
 
-**[Скачать XM4 Controls 1.3.7 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-1.3.7-macOS.zip)**
+**[Скачать XM4 Controls 1.3.8 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-1.3.8-macOS.zip)**
 
 [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
 
@@ -38,7 +38,7 @@
 
 ### Диагностика бэкапа
 
-Утилита запрашивает по одной странице и сверяет адрес каждого ответа. После четырёх секунд без данных она пишет о паузе в журнал и ждёт на том же соединении до 15 секунд с момента последних данных. При тайм-ауте видны блок, страница, адрес, полученные байты и счётчики Bluetooth-моста macOS. В журнале ошибки выделены красным, предупреждения — жёлтым, успешные этапы — зелёным. Разверните **Журнал**, чтобы скопировать его в буфер, или нажмите **Сохранить журнал…**.
+Утилита запрашивает по одной странице и сверяет адрес каждого ответа. После четырёх секунд без данных она пишет о паузе в журнал и ждёт на том же соединении до 15 секунд с момента последних данных. При тайм-ауте видны блок, страница, адрес, полученные байты и счётчики Bluetooth-моста macOS. В журнале ошибки выделены красным, предупреждения — жёлтым, успешные этапы — зелёным. В развёрнутом журнале включите **Предупреждения и ошибки**, чтобы видеть только эти события. Кнопки копирования и сохранения выгружают полный журнал сеанса при любом фильтре. Рядом с RU/EN можно выбрать системную, светлую или тёмную тему. Выбор сохраняется между запусками.
 
 ## English
 
@@ -53,7 +53,7 @@ The interface starts in Russian. Select **EN** at the top right to switch to Eng
 1. Connect the headset to the Mac and click **Find**. The device selector and log show full Bluetooth MAC addresses. Copied and saved logs include all six bytes of each address. The minimum charge for operations defaults to 50% and can be adjusted under **Headphones**.
 2. Use **Back up calibration (NVDM)…** and keep the dump private. It includes pairing keys. **Compare with backup** reads the headset again and lists active records that changed, appeared or disappeared. This release supports NVDM backup and comparison only.
 3. Select a [WH-1000XM4 firmware image](firmware/3.0.1/), check its identity and click **Install firmware**. Keep the headset powered and the Mac awake until the operation finishes. The stage indicator stays visible when the log is expanded.
-4. The log highlights errors in red, warnings in amber and successful steps in green. For backup diagnostics, expand **Log** to copy it, or use **Save log…**. The reader requests one page at a time, verifies each address and reports a pause after four seconds. The 15-second idle timeout includes that initial pause. Diagnostics include both sides of the macOS Bluetooth bridge.
+4. The log highlights errors in red, warnings in amber and successful steps in green. Expand **Log** and select **Warnings and errors** to filter the display. Copy and save always export the full session. The theme selector beside RU/EN remembers your choice of System, Light or Dark. The reader requests one page at a time, verifies each address and reports a pause after four seconds. The 15-second idle timeout includes that initial pause. Diagnostics include both sides of the macOS Bluetooth bridge.
 
 In the **Status** panel, green means a check passed, red means a requirement is missing, and yellow indicates a warning. An unrecognized image stays yellow even after you allow its installation using the checkbox below the filename.
 

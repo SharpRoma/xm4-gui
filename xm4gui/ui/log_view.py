@@ -46,6 +46,17 @@ class LogView(QPlainTextEdit):
             block.setUserData(_LogData(level))
             self.highlighter.rehighlightBlock(block)
 
+    def show_entries(self, entries: list[tuple[str, LogLevel]]) -> None:
+        self.setPlainText("\n".join(text for text, _ in entries))
+        block = self.document().firstBlock()
+        for _, level in entries:
+            if level != "info":
+                block.setUserData(_LogData(level))
+            block = block.next()
+        self.highlighter.rehighlight()
+        scrollbar = self.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())
+
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange and hasattr(self, "highlighter"):
