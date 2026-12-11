@@ -403,6 +403,7 @@ class MainWindow(QMainWindow):
         lay = QVBoxLayout(wrap)
         lay.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
+        row.setSpacing(4)
         self.log_toggle = QToolButton()
         self._bind_text(self.log_toggle.setText, "log")
         self.log_toggle.setCheckable(True)
@@ -417,6 +418,7 @@ class MainWindow(QMainWindow):
         self._bind_text(self.log_filter.setText, "log_filter")
         self.log_filter.hide()
         self.log_filter.toggled.connect(self._filter_log)
+        row.addWidget(self.log_filter)
         row.addStretch(1)
         self.copy_btn = QPushButton()
         self._bind_text(self.copy_btn.setText, "copy_log")
@@ -424,8 +426,9 @@ class MainWindow(QMainWindow):
         self.copy_btn.setVisible(False)
         row.addWidget(self.copy_btn)
         row.addWidget(save)
+        for control in (self.log_filter, self.copy_btn, save):
+            control.setAttribute(Qt.WidgetAttribute.WA_MacSmallSize)
         lay.addLayout(row)
-        lay.addWidget(self.log_filter)
         self.log_view = LogView()
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(5000)
@@ -891,12 +894,11 @@ class MainWindow(QMainWindow):
             pane.setMaximumHeight(16777215)  # Qt's QWIDGETSIZE_MAX
             self.log_view.setMinimumHeight(120)
             controls_height = self.controls_panel.sizeHint().height()
-            filter_height = self.log_filter.sizeHint().height() + pane.layout().spacing()
             if not self.isMaximized() and not self.isFullScreen():
-                target = self.expanded_height or controls_height + 284 + filter_height
+                target = self.expanded_height or controls_height + 284
                 self.resize(self.width(), min(target, self._screen_height()))
             available = self.splitter.height() - self.splitter.handleWidth()
-            top = min(controls_height, max(1, available - 213 - filter_height))
+            top = min(controls_height, max(1, available - 213))
             self.splitter.setSizes(self.expanded_sizes or [top, available - top])
         else:
             pane.setMaximumHeight(pane.sizeHint().height())

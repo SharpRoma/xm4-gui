@@ -7,7 +7,7 @@ import os
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
 
 EN = {
-    "app_title": "XM4 Controls 1.3.10",
+    "app_title": "XM4 Controls 1.3.11",
     "view": "View",
     "language": "Language",
     "theme": "Theme",
@@ -92,7 +92,7 @@ EN = {
     "cancelled": "Cancelled. Nothing was changed on the headphones.",
     "busy_close": "An operation is in progress. Wait until it finishes before closing the window.",
     "log": "Log",
-    "save_log": "Save log…",
+    "save_log": "Save log",
     "save_log_title": "Save log",
     "error": "Error",
     "done": "Done",
@@ -100,7 +100,7 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 1.3.10",
+    "app_title": "XM4 Controls 1.3.11",
     "view": "Вид",
     "language": "Язык",
     "theme": "Тема",
@@ -185,7 +185,7 @@ RU = {
     "cancelled": "Отменено. На наушниках ничего не изменилось.",
     "busy_close": "Идёт операция. Дождитесь её окончания, прежде чем закрывать окно.",
     "log": "Журнал",
-    "save_log": "Сохранить журнал…",
+    "save_log": "Сохранить журнал",
     "save_log_title": "Сохранить журнал",
     "error": "Ошибка",
     "done": "Готово",
