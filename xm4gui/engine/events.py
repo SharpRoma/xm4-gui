@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import re
 import threading
 from typing import Callable, Optional
 
@@ -44,11 +43,3 @@ class Reporter:
     def check_cancel(self) -> None:
         if self.cancel.is_set():
             raise Cancelled("Operation cancelled")
-
-
-_MAC_RE = re.compile(r"\b([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){2})(?::[0-9A-Fa-f]{2}){3}\b")
-
-
-def mask_mac(text: str) -> str:
-    """Keeps the vendor prefix of every MAC address and hides the device part."""
-    return _MAC_RE.sub(lambda m: m.group(1) + ":XX:XX:XX", text)

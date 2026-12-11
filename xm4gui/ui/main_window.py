@@ -19,7 +19,7 @@ from xm4_optimizer.firmware import KnownFirmware, identify_firmware
 from ..engine import device
 from ..engine.backup import backup_nvdm
 from ..engine.compare import Comparison, compare_backup
-from ..engine.events import Progress, Reporter, mask_mac
+from ..engine.events import Progress, Reporter
 from ..engine.flash import FlashResult, flash_firmware
 from ..engine.keepawake import KeepAwake
 from .strings import format_duration, t
@@ -321,7 +321,7 @@ class MainWindow(QMainWindow):
         for line in text.splitlines() or [""]:
             entry = f"{stamp}  {line}"
             self.log_lines.append(entry)
-            self.log_view.appendPlainText(mask_mac(entry))
+            self.log_view.appendPlainText(entry)
 
     # ---------- headset ----------
 
@@ -657,7 +657,7 @@ class MainWindow(QMainWindow):
             self._fit_collapsed()
 
     def _log_text(self) -> str:
-        return mask_mac("\n".join(self.log_lines)) + "\n"
+        return "\n".join(self.log_lines) + "\n"
 
     def _copy_log(self) -> None:
         QApplication.clipboard().setText(self._log_text())

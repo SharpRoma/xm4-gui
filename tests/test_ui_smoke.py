@@ -170,12 +170,22 @@ def test_log_drawer_fits_and_copies_full_session(window, qtbot):
     window.copy_btn.click()
     text = QApplication.clipboard().text()
     assert "first" in text and "first" not in window.log_view.toPlainText()
-    assert MAC not in text and "XX:XX:XX" in text
+    assert "last " + MAC in window.log_view.toPlainText()
+    assert "last " + MAC in text
     window.log_toggle.click()
     qtbot.wait(30)
     assert not window.copy_btn.isVisible()
     assert abs(window.height() - compact) <= 5
     assert window.splitter.widget(1).height() <= window.log_toggle.height() + 15
+
+
+def test_save_log_preserves_full_device_addresses(window, monkeypatch, tmp_path):
+    path = tmp_path / "session.log"
+    monkeypatch.setattr(main_window.QFileDialog, "getSaveFileName", lambda *args: (str(path), ""))
+    entry = f"Connected devices: WH-1000XM4 ({MAC}), Mouse (ab:cd:ef:12:34:56)"
+    window.append_log(entry)
+    window._save_log()
+    assert entry in path.read_text(encoding="utf-8").splitlines()[-1]
 
 
 def test_step_stays_visible_when_expanded_log_takes_space(window, qtbot):

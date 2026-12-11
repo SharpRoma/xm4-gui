@@ -2,9 +2,9 @@
 
 Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui). [English below](#english).
 
-**[Скачать XM4 Controls 0.1.4 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-0.1.4-macOS.zip)** · [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
+**[Скачать XM4 Controls 0.1.5 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-0.1.5-macOS.zip)** · [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
 
-![Интерфейс XM4 Controls 0.1.4 на русском. Видны версия, заряд, порог для операций и отдельный раздел NVDM.](docs/screenshot-ru.png)
+![Интерфейс XM4 Controls на русском. Видны версия, заряд, порог для операций и отдельный раздел NVDM.](docs/screenshot-ru.png)
 
 ## Что проверено
 
@@ -15,7 +15,7 @@
 ## Работа с наушниками
 
 1. Распакуйте ZIP, перенесите **XM4 Controls.app** в «Программы» и разрешите приложению доступ к Bluetooth при первом запросе. У macOS-сборки локальная подпись, она не проходила нотариальную проверку Apple.
-2. Подключите WH-1000XM4 к Mac и нажмите **Найти**. В списке устройств отображается полный Bluetooth MAC-адрес. В журнале последние три байта адреса скрыты. Под версией прошивки и зарядом можно задать минимальный заряд для операций. По умолчанию порог равен 50% и сохраняется между запусками.
+2. Подключите WH-1000XM4 к Mac и нажмите **Найти**. В списке устройств и журнале отображается полный Bluetooth MAC-адрес. При копировании или сохранении журнала в него попадают все шесть байт адреса. Под версией прошивки и зарядом можно задать минимальный заряд для операций. По умолчанию порог равен 50% и сохраняется между запусками.
 3. В разделе **NVDM** нажмите **Резервная копия калибровки (NVDM)…**. Приложение сохранит файл и контрольную сумму рядом с ним. Храните копию у себя — она содержит в том числе ключи сопряжения.
 4. Для обновления выберите файл прошивки или перетащите его в окно, проверьте результат распознавания, нажмите **Установить прошивку** и подтвердите. Держите наушники рядом с Mac и оставьте крышку открытой до завершения операции. Этап, скорость и оставшееся время видны и при развёрнутом журнале.
 5. После переподключения нажмите **Сравнить с бэкапом** и выберите сохранённую копию. Приложение заново прочитает NVDM и покажет имена изменённых, добавленных и удалённых активных записей. Сопряжение и повторное подключение сами по себе могут изменить часть записей. Восстановление NVDM из копии в этой версии отсутствует.
@@ -39,11 +39,11 @@
 
 XM4 Controls installs firmware over Bluetooth and backs up and compares calibration and settings for the **Sony WH-1000XM4**. Download the [macOS release](https://github.com/SharpRoma/xm4-gui/releases/tag/v0.1.3) and unzip the app into Applications. The bundle contains Apple Silicon and Intel executables, uses an ad-hoc signature and requires Bluetooth access.
 
-![XM4 Controls 0.1.4 in English, with headset status, NVDM actions and firmware selection.](docs/screenshot-en.png)
+![XM4 Controls in English, with headset status, NVDM actions and firmware selection.](docs/screenshot-en.png)
 
 Hardware testing for this fork was performed on macOS only. A complete 512 KiB backup, active-record comparison and reinstall of stock 3.0.1 were verified. The headset reconnected after reboot. The owner also reported a successful test of the modified 3.0.1 on one WH-1000XM4 headset.
 
-1. Connect the headset to the Mac and click **Find**. The device selector shows the full Bluetooth MAC address. The log masks the last three bytes. The minimum charge for operations defaults to 50% and can be adjusted under **Headphones**.
+1. Connect the headset to the Mac and click **Find**. The device selector and log show full Bluetooth MAC addresses. Copied and saved logs include all six bytes of each address. The minimum charge for operations defaults to 50% and can be adjusted under **Headphones**.
 2. Use **Back up calibration (NVDM)…** and keep the dump private. It includes pairing keys. **Compare with backup** reads the headset again and lists active records that changed, appeared or disappeared. This release supports NVDM backup and comparison only.
 3. Select a [WH-1000XM4 firmware image](firmware/3.0.1/), check its identity and click **Install firmware**. Keep the headset powered and the Mac awake until the operation finishes. The stage indicator stays visible when the log is expanded.
 4. For backup diagnostics, expand **Log** to copy it, or use **Save log…**. The reader requests one page at a time, verifies each address and reports a pause after four seconds. The 15-second idle timeout includes that initial pause. Diagnostics include both sides of the macOS Bluetooth bridge.

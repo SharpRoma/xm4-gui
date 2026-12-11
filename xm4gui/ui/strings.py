@@ -7,7 +7,7 @@ import os
 from PySide6.QtCore import QLocale
 
 EN = {
-    "app_title": "XM4 Controls 0.1.4",
+    "app_title": "XM4 Controls 0.1.5",
     "compare": "Compare with backup",
     "compare_select": "Select a reference NVDM backup",
     "compare_result": "NVDM comparison",
@@ -86,7 +86,7 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 0.1.4",
+    "app_title": "XM4 Controls 0.1.5",
     "compare": "Сравнить с бэкапом",
     "compare_select": "Выберите исходный бэкап NVDM",
     "compare_result": "Сравнение NVDM",
