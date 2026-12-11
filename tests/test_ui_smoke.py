@@ -40,6 +40,8 @@ def known_file(tmp_path, monkeypatch, version):
 
 
 def test_status_is_shown(window):
+    from xm4gui import __version__
+    assert window.windowTitle() == f"XM4 Controls {__version__}"
     assert window.fw_label.text() == "2.5.0"
     assert window.battery_label.text() == "80%"
     assert window.device_combo.currentText() == f"WH-1000XM4  ({MAC})"
@@ -49,13 +51,13 @@ def test_flash_button_follows_file_identity(window, tmp_path, monkeypatch):
     assert not window.flash_btn.isEnabled()
     window.load_firmware(known_file(tmp_path, monkeypatch, "2.6.0"))
     assert window.flash_btn.isEnabled()
-    assert "2.6.0" in window.identity_label.text()
+    assert "2.6.0" in window.checks["check_file"][1].text()
 
     bad = tmp_path / "bad.bin"
     bad.write_bytes(b"nope")
     window.load_firmware(bad)
     assert not window.flash_btn.isEnabled()
-    assert "Unknown" in window.identity_label.text()
+    assert "not recognized" in window.checks["check_file"][1].text()
 
 
 def test_low_battery_blocks_flash(window, tmp_path, monkeypatch):
@@ -63,6 +65,15 @@ def test_low_battery_blocks_flash(window, tmp_path, monkeypatch):
     window.load_firmware(known_file(tmp_path, monkeypatch, "2.6.0"))
     assert not window.flash_btn.isEnabled()
     assert "#c0392b" in window.checks["check_battery"][0].styleSheet()
+
+
+def test_unavailable_battery_and_firmware_are_neutral(window, tmp_path, monkeypatch):
+    window.status = status(battery=255, firmware="")
+    window._show_status()
+    window.load_firmware(known_file(tmp_path, monkeypatch, "2.6.0"))
+    for key in ("check_battery", "check_version"):
+        assert window.checks[key][1].accessibleDescription() == "Not evaluated"
+    assert not window.flash_btn.isEnabled()
 
 
 def test_same_version_is_only_a_warning(window, tmp_path, monkeypatch):
@@ -121,6 +132,12 @@ def test_compare_button_reads_and_displays_active_changes(window, qtbot, tmp_pat
         report.progress(Progress("backup", 1, 128))
         return current
     monkeypatch.setattr(compare, "read_nvdm", live_read)
+    assert not window.compare_btn.isEnabled()
+    window.select_backup_btn.click()
+    assert window.backup_label.text() == reference.name
+    assert window.backup_label.toolTip() == str(reference)
+    assert window.compare_btn.isEnabled() and not window.restore_btn.isEnabled()
+    reference.unlink()  # All operations use the snapshot that was explicitly selected.
     window.compare_btn.click()
     assert window.busy == "compare" and not window.flash_btn.isEnabled()
     qtbot.waitUntil(lambda: window.busy is None, timeout=5000)
@@ -138,7 +155,8 @@ def test_battery_threshold_rechecks_operations_and_persists(window, tmp_path, qt
     window.load_firmware(known_file(tmp_path, monkeypatch, "2.6.0"))
     for value, enabled in ((43, False), (42, True), (0, True), (100, False)):
         window.threshold.setValue(value)
-        assert [button.isEnabled() for button in (window.flash_btn, window.backup_btn, window.compare_btn)] == [enabled]*3
+        assert [button.isEnabled() for button in (window.flash_btn, window.backup_btn)] == [enabled]*2
+        assert not window.compare_btn.isEnabled()
         assert window.refresh_btn.isEnabled()
     other = main_window.MainWindow()
     qtbot.addWidget(other)
@@ -147,6 +165,25 @@ def test_battery_threshold_rechecks_operations_and_persists(window, tmp_path, qt
     window.busy = "backup"
     window._update_controls()
     assert not window.threshold.isEnabled()
+    window.busy = None
+
+
+def test_headset_messages_share_status_panel_with_progress(window):
+    window.show()
+    assert window.headset_msg.parentWidget() is window.progress_panel
+    for key in ("searching", "no_devices", "not_xm4", "status_failed"):
+        window._headset_message(key, error="test")
+        assert window.progress_panel.isVisible() and window.headset_msg.isVisible()
+        assert not any(w.isVisible() for w in (window.stage_label, window.eta_label, window.progress_bar))
+    window.busy = "backup"
+    window._on_progress(Progress("backup", 1, 128))
+    window._headset_message("")
+    assert window.progress_panel.isVisible() and window.progress_bar.isVisible()
+    window._headset_message("searching")
+    window._reset_progress()
+    assert window.progress_panel.isVisible() and window.headset_msg.isVisible()
+    window._headset_message("")
+    assert not window.progress_panel.isVisible()
     window.busy = None
 
 
@@ -215,6 +252,12 @@ def test_step_stays_visible_when_expanded_log_takes_space(window, qtbot):
         scroll.verticalScrollBar().setValue(scroll.verticalScrollBar().maximum())
         for widget in (window.stage_label, window.progress_bar, window.eta_label):
             qtbot.waitUntil(lambda: widget.visibleRegion().contains(widget.rect()))
+        from PySide6.QtCore import QPoint
+        top = lambda widget: widget.mapTo(window, QPoint(0, 0)).y()
+        assert window.progress_panel.title() == "Status"
+        assert top(window.stage_label) < top(window.eta_label) < top(window.progress_bar)
+        assert top(window.eta_label) - top(window.stage_label) - window.stage_label.height() < window.eta_label.height()
+        assert top(window.progress_panel) + window.progress_panel.height() <= top(window.log_toggle)
         assert "Step 3/6" in window.stage_label.text()
         assert window.log_view.isVisible()
         window.log_toggle.click()
@@ -239,7 +282,7 @@ def test_language_switch_preserves_active_operation(window, tmp_path, monkeypatc
         select_option(window.language_group, "ru")
         assert window.refresh_btn.text() == "Найти"
         assert "#образы-прошивки" in window.firmware_link.text()
-        assert "Официальная" in window.identity_label.text()
+        assert "Официальная" in window.checks["check_file"][1].text()
         assert "Шаг 3/6" in window.stage_label.text()
         assert window.progress_bar.value() == 500
         assert window._log_text() == log
@@ -252,24 +295,29 @@ def test_language_switch_preserves_active_operation(window, tmp_path, monkeypatc
         window.busy = None
 
 
-def test_language_defaults_to_russian_and_remembers_english(window, qtbot, monkeypatch):
+@pytest.mark.parametrize(("languages", "expected"), [
+    (["ru-Cyrl-KZ", "en"], "ru"), (["en-US", "ru"], "en"), (["de-DE", "ru"], "en"),
+    ([], "en"),
+])
+def test_language_uses_primary_system_language_until_manual_choice(window, qtbot, monkeypatch, languages, expected):
+    from xm4gui.ui import strings
     monkeypatch.delenv("XM4GUI_LANG", raising=False)
+    monkeypatch.setattr(strings, "_system_ui_languages", lambda: languages)
     first = main_window.MainWindow()
     qtbot.addWidget(first)
     qtbot.waitUntil(lambda: first.busy is None)
-    assert first.language_group.checkedAction().data() == "ru"
-    assert first.refresh_btn.text() == "Найти"
-    select_option(first.language_group, "en")
+    assert first.language_group.checkedAction().data() == expected
+    assert first.refresh_btn.text() == ("Найти" if expected == "ru" else "Find")
+    manual = "en" if expected == "ru" else "ru"
+    select_option(first.language_group, manual)
     second = main_window.MainWindow()
     qtbot.addWidget(second)
     qtbot.waitUntil(lambda: second.busy is None)
-    assert second.language_group.checkedAction().data() == "en"
-    assert second.refresh_btn.text() == "Find"
+    assert second.language_group.checkedAction().data() == manual
+    assert second.refresh_btn.text() == ("Найти" if manual == "ru" else "Find")
 
 
 def test_status_columns_and_firmware_filename_wrap(window, qtbot, tmp_path):
-    from PySide6.QtWidgets import QStyle, QStyleOptionButton
-
     path = tmp_path / ("W" * 192 + ".bin")
     path.write_bytes(b"test")
     window.resize(window.minimumWidth(), window.height())
@@ -277,29 +325,43 @@ def test_status_columns_and_firmware_filename_wrap(window, qtbot, tmp_path):
     window.load_firmware(path)
     for language in ("RU", "EN"):
         select_option(window.language_group, language.lower())
-        option = QStyleOptionButton()
-        checkbox = window.allow_unknown
-        checkbox.initStyleOption(option)
-        left = checkbox.x() + checkbox.style().subElementRect(
-            QStyle.SubElement.SE_CheckBoxContents, option, checkbox).x()
-        qtbot.waitUntil(lambda: all(label.x() == left for _, label in window.checks.values()))
+        dot, caption = window.checks["check_file"]
+        qtbot.waitUntil(lambda: all(mark.x() == dot.x() and label.x() == caption.x()
+                                    for mark, label in window.checks.values()))
         label = window.file_label
         qtbot.waitUntil(lambda: label.height() >= label.heightForWidth(label.width()))
-        assert label.height() >= 3 * label.fontMetrics().height()
-        assert label.y() == window.firmware_link.y()
-        assert label.geometry().right() < window.firmware_link.x()
+        assert label.height() >= 2 * label.fontMetrics().height()
+        qtbot.waitUntil(lambda: label.geometry().bottom() < window.firmware_link.y())
+        link = window.firmware_link.geometry()
+        assert not window.firmware_link.wordWrap()
+        assert link.width() >= window.firmware_link.sizeHint().width()
+        assert window.controls_scroll.horizontalScrollBar().maximum() == 0
+        assert window.choose_btn.geometry().right() < label.x()
+        assert label.geometry().contains(label.x(), window.choose_btn.geometry().center().y())
+        assert window.allow_unknown.geometry().right() < link.left()
 
 def test_unknown_file_warning_and_status_panel(window, qtbot, tmp_path):
     window.show()
     picker = window.file_label
     checkbox = window.allow_unknown
     assert picker.parentWidget() is checkbox.parentWidget()
-    assert checkbox.y() >= picker.geometry().bottom()
+    for language, status_text in (("ru", "Файл прошивки не выбран"), ("en", "No firmware file selected")):
+        select_option(window.language_group, language)
+        assert window.checks["check_file"][1].text() == status_text
+        assert "(" not in checkbox.text()
+        assert window.choose_btn.geometry().right() < picker.x()
+        assert checkbox.geometry().right() < window.firmware_link.geometry().left()
+        button = window.choose_btn.geometry()
+        assert button.top() <= picker.geometry().center().y() <= button.bottom()
+        assert picker.geometry().bottom() < checkbox.y()
+        assert checkbox.geometry().top() <= window.firmware_link.geometry().center().y() <= checkbox.geometry().bottom()
     dot, caption = window.checks["check_file"]
     panel = caption.parentWidget()
     assert panel is not checkbox.parentWidget()
     assert all(label.parentWidget() is panel for _, label in window.checks.values())
-    assert caption.accessibleDescription() == "Condition not met"
+    assert caption.accessibleDescription() == "Not evaluated"
+    assert "#808080" in dot.styleSheet()
+    assert "#808080" in window.checks["check_version"][0].styleSheet()
     path = tmp_path / "custom.bin"
     path.write_bytes(b"custom")
     window.load_firmware(path)
@@ -311,7 +373,7 @@ def test_unknown_file_warning_and_status_panel(window, qtbot, tmp_path):
     assert window.flash_btn.isEnabled()
     assert caption.accessibleDescription() == "Warning"
     select_option(window.language_group, "ru")
-    assert panel.title() == "Статусы"
+    assert panel.title() == "Проверки"
     assert caption.accessibleDescription() == "Предупреждение"
 
 
@@ -403,3 +465,103 @@ def test_theme_selection_persists_across_language_and_restart(window, qtbot):
     select_option(other.theme_group, "light")
     assert other.settings.value("theme") == "light"
     select_option(other.theme_group, "system")
+
+
+def test_guidance_restore_and_verify_controls(window, monkeypatch, tmp_path, qtbot):
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox
+    from xm4gui.engine.settings_restore import SettingsBackup, SettingsResult
+
+    assert not window.restore_btn.isEnabled()  # fixture is firmware 2.5.0
+    window.status = status(firmware="3.0.1")
+    window._update_controls()
+    path = tmp_path / "own.bin"
+    backup = SettingsBackup(path, {"beep_guidance": b"1", "dsee": b"1", "eq_preset": b"2"}, None)
+    calls = []
+    monkeypatch.setattr(main_window.QFileDialog, "getOpenFileName", lambda *args: (str(path), ""))
+    reference = main_window.BackupReference(path, {("config", k): v for k, v in backup.values.items()}, True)
+    monkeypatch.setattr(main_window.BackupReference, "load", lambda p: reference)
+    assert not window.restore_btn.isEnabled() and not window.verify_btn.isEnabled()
+    window.select_backup_btn.click()
+    assert window.restore_btn.isEnabled() and window.verify_btn.isEnabled()
+    monkeypatch.setattr(main_window.QFileDialog, "getOpenFileName", lambda *args: pytest.fail("unexpected picker"))
+    monkeypatch.setattr(main_window, "restore_settings", lambda mac, b, keys, r: calls.append(("write", mac, b, keys)) or SettingsResult())
+    monkeypatch.setattr(main_window, "verify_settings", lambda mac, b, keys, r: calls.append(("verify", mac, b, keys)) or SettingsResult())
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+
+    def accept_selection():
+        from PySide6.QtWidgets import QCheckBox, QPushButton
+        dialog = QApplication.activeModalWidget()
+        box = dialog.findChild(QDialogButtonBox)
+        apply = next(btn for btn in box.buttons() if box.buttonRole(btn) == QDialogButtonBox.ButtonRole.AcceptRole)
+        dialog.findChild(QCheckBox, "beep_guidance").click()
+        assert not apply.isEnabled()
+        select_all = next(b for b in dialog.findChildren(QPushButton) if b.text() == "Select all")
+        assert not select_all.autoDefault() and select_all.width() < dialog.width() // 2
+        assert main_window.PANEL_STYLE in dialog.styleSheet()
+        select_all.click()
+        checks = dialog.findChildren(QCheckBox)
+        assert len(checks) == 16 and all(c.isEnabled() == c.isChecked() for c in checks)
+        dialog.findChild(QCheckBox, "eq_preset").click()
+        assert all(box.buttonRole(btn) != QDialogButtonBox.ButtonRole.ActionRole for btn in box.buttons())
+        next(btn for btn in box.buttons() if box.buttonRole(btn) == QDialogButtonBox.ButtonRole.AcceptRole).click()
+
+    QTimer.singleShot(0, accept_selection)
+    window.restore_btn.click()
+    qtbot.waitUntil(lambda: window.busy is None)
+    assert not window.verify_btn.isHidden()
+    def confirm_verification():
+        from PySide6.QtWidgets import QCheckBox
+        dialog = QApplication.activeModalWidget()
+        assert {c.objectName() for c in dialog.findChildren(QCheckBox) if c.isChecked()} == {"beep_guidance", "dsee"}
+        dialog.accept()
+    QTimer.singleShot(0, confirm_verification)
+    window.verify_btn.click()
+    qtbot.waitUntil(lambda: window.busy is None)
+    assert calls == [("write", MAC, backup, ("beep_guidance", "dsee")), ("verify", MAC, backup, ("beep_guidance", "dsee"))]
+
+
+def test_standalone_guidance_verification_is_read_only(window, monkeypatch, tmp_path, qtbot):
+    from PySide6.QtWidgets import QMessageBox
+    from xm4gui.engine.settings_restore import SettingsBackup, SettingsResult
+
+    window.status = status(firmware="3.0.1")
+    window._update_controls()
+    backup = SettingsBackup(tmp_path / "own.bin", {"dsee": b"1"}, None)
+    calls = []
+    monkeypatch.setattr(main_window.QFileDialog, "getOpenFileName", lambda *args: (str(backup.path), ""))
+    monkeypatch.setattr(main_window.BackupReference, "load",
+                        lambda p: main_window.BackupReference(p, {("config", "dsee"): b"1"}, True))
+    window.select_backup_btn.click()
+    monkeypatch.setattr(window, "_select_settings", lambda *args, **kwargs: ("dsee",))
+    monkeypatch.setattr(main_window, "restore_settings", lambda *args: pytest.fail("unexpected write"))
+    monkeypatch.setattr(main_window, "verify_settings", lambda mac, ref, keys, r: calls.append((mac, ref)) or SettingsResult())
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    window.verify_btn.click()
+    qtbot.waitUntil(lambda: window.busy is None)
+    assert calls == [(MAC, backup)]
+
+def test_changing_backup_resets_selection_and_handles_invalid_file(window, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QMessageBox
+    from xm4_optimizer.nvdm.parser import serialize_nvdm_partition
+    first = tmp_path / "first.bin"
+    second = tmp_path / "second.bin"
+    for path in (first, second):
+        path.write_bytes(serialize_nvdm_partition([("config", "dsee", b"1")]).ljust(524288, b"\xff"))
+    invalid = tmp_path / "bad.bin"
+    invalid.write_bytes(b"bad")
+    paths = iter([str(first), "", str(second), str(invalid)])
+    monkeypatch.setattr(main_window.QFileDialog, "getOpenFileName", lambda *args: (next(paths), ""))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    window.select_backup_btn.click()
+    window.last_restore_selection = (MAC, ("dsee",))
+    window.select_backup_btn.click()
+    assert window.backup_reference.path == first and window.last_restore_selection is not None
+    window.select_backup_btn.click()
+    assert window.backup_label.text() == second.name and window.last_restore_selection is None
+    window.select_backup_btn.click()
+    assert window.backup_reference is None and window.backup_label.text() == "No backup selected"
+    assert window.backup_btn.isEnabled()
+    assert not any(b.isEnabled() for b in (window.compare_btn, window.restore_btn, window.verify_btn))

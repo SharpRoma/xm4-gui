@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from PySide6.QtCore import QEvent, QRect, QSettings, QTimer, Qt
-from PySide6.QtGui import QActionGroup, QFont, QFontDatabase, QPainter
+from PySide6.QtGui import QActionGroup, QFontDatabase, QPainter
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea, QSpinBox, QSplitter, QFrame,
@@ -19,9 +19,10 @@ from xm4_optimizer.firmware import KnownFirmware, identify_firmware
 
 from ..engine import device
 from ..engine.backup import backup_nvdm
-from ..engine.compare import Comparison, compare_backup
+from ..engine.compare import BackupReference, Comparison, compare_backup
 from ..engine.events import LogLevel, Progress, Reporter
 from ..engine.flash import FlashResult, flash_firmware
+from ..engine.settings_restore import FORMATS, SettingsBackup, SettingsResult, restore_settings, supported, verify_settings
 from ..engine.keepawake import KeepAwake
 from .buttons import PushButton, ToolButton
 from .log_view import LogView
@@ -36,7 +37,8 @@ EXPECTED_KB_PER_S = 2.7
 
 THEMES = {"system": Qt.ColorScheme.Unknown, "light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark}
 
-STATUS_COLORS = {"status_yes": "#27ae60", "status_warning": "#e6ad19", "status_no": "#c0392b"}
+STATUS_COLORS = {"status_yes": "#27ae60", "status_warning": "#e6ad19", "status_no": "#c0392b",
+                 "status_unknown": "#808080"}
 
 PANEL_STYLE = """
     QGroupBox {
@@ -78,7 +80,9 @@ PANEL_STYLE = """
 
 class FileNameLabel(QLabel):
     # QLabel's default word wrapping clips long filenames without spaces.
-    flags = Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWrapAnywhere
+    @property
+    def flags(self) -> int:
+        return self.alignment() | Qt.TextFlag.TextWrapAnywhere
 
     def heightForWidth(self, width: int) -> int:
         return self.fontMetrics().boundingRect(QRect(0, 0, max(1, width), 0), self.flags, self.text()).height()
@@ -117,6 +121,9 @@ class MainWindow(QMainWindow):
         self.fw_bytes: Optional[bytes] = None
         self.fw_known: Optional[KnownFirmware] = None
         self.backup_done = False
+        self.backup_reference: Optional[BackupReference] = None
+        self.settings_backup: Optional[SettingsBackup] = None
+        self.last_restore_selection: Optional[tuple[str, tuple[str, ...]]] = None
         self.worker: Optional[Worker] = None
         self.busy: Optional[str] = None
         self.log_entries: list[tuple[str, LogLevel]] = []
@@ -129,6 +136,7 @@ class MainWindow(QMainWindow):
         self.controls_panel = QWidget()
         controls = QVBoxLayout(self.controls_panel)
         controls.setContentsMargins(0, 0, 0, 0)
+        controls.setSpacing(11)
         controls.setAlignment(Qt.AlignmentFlag.AlignTop)
         self._build_view_menu()
         controls.addWidget(self._build_headset_box())
@@ -139,13 +147,18 @@ class MainWindow(QMainWindow):
         self.controls_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.controls_scroll.setWidgetResizable(True)
         self.controls_scroll.setWidget(self.controls_panel)
+        upper = QWidget()
+        upper_layout = QVBoxLayout(upper)
+        upper_layout.setContentsMargins(0, 0, 0, 0)
+        upper_layout.setSpacing(controls.spacing())
+        upper_layout.addWidget(self.controls_scroll, 1)
+        self.progress_panel = self._build_progress_panel()
+        upper_layout.addWidget(self.progress_panel)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
-        self.splitter.addWidget(self.controls_scroll)
+        self.splitter.addWidget(upper)
         self.splitter.addWidget(self._build_log_box())
         root.addWidget(self.splitter, 1)
-        self.progress_panel = self._build_progress_panel()
-        root.addWidget(self.progress_panel)
         self._reset_progress()
         self.setCentralWidget(central)
         QApplication.instance().paletteChanged.connect(self._refresh_theme, Qt.ConnectionType.QueuedConnection)
@@ -169,9 +182,10 @@ class MainWindow(QMainWindow):
         self.settings.setValue("language", self.language)
         for setter, key, suffix in self.text_bindings:
             setter(t(key) + suffix)
-        self._show_firmware()
         self._show_status()
         self._update_firmware_link()
+        if self.fw_path is None:
+            self.file_label.setText(t("fw_none"))
         self._headset_message(self.message_key, **self.message_args)
         self._update_controls()
         if self.last_progress is not None:
@@ -187,7 +201,6 @@ class MainWindow(QMainWindow):
         central.setStyleSheet("")
         central.setStyleSheet(PANEL_STYLE)
         self._update_firmware_link()
-        self._show_firmware()
         self.allow_unknown.setStyleSheet("color: " + self._theme_ink("#c0392b", "#ff8e88"))
 
     @staticmethod
@@ -273,13 +286,12 @@ class MainWindow(QMainWindow):
             line.addWidget(threshold_frame if field is self.threshold else field)
             details.addLayout(line)
         details.addStretch()
+        self.cancel_btn = PushButton()
+        self._bind_text(self.cancel_btn.setText, "cancel_operation")
+        self.cancel_btn.clicked.connect(self._cancel)
+        details.addWidget(self.cancel_btn)
         lay.addLayout(details)
 
-        self.headset_msg = QLabel()
-        self.headset_msg.setWordWrap(True)
-        self.headset_msg.setStyleSheet("color: palette(placeholder-text);")
-        self.headset_msg.setVisible(False)
-        lay.addWidget(self.headset_msg)
         return box
 
     def _build_nvdm_box(self) -> QGroupBox:
@@ -292,9 +304,33 @@ class MainWindow(QMainWindow):
         self.compare_btn = PushButton()
         self._bind_text(self.compare_btn.setText, "compare")
         self.compare_btn.clicked.connect(self._start_compare)
-        actions = QHBoxLayout(box)
+        layout = QVBoxLayout(box)
+        picker = QHBoxLayout()
+        self.select_backup_btn = PushButton()
+        self._bind_text(self.select_backup_btn.setText, "choose_backup")
+        self.select_backup_btn.clicked.connect(self._choose_backup)
+        picker.addWidget(self.select_backup_btn)
+        self.backup_label = FileNameLabel()
+        self.backup_label.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignVCenter)
+        self.backup_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.backup_label.setWordWrap(True)
+        self.backup_label.setMinimumWidth(1)
+        picker.addWidget(self.backup_label, 1)
+        layout.addLayout(picker)
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
         actions.addWidget(self.backup_btn)
         actions.addWidget(self.compare_btn)
+        restore_row = QHBoxLayout()
+        layout.addLayout(restore_row)
+        self.restore_btn = PushButton()
+        self._bind_text(self.restore_btn.setText, "restore")
+        self.restore_btn.clicked.connect(self._start_settings_restore)
+        restore_row.addWidget(self.restore_btn)
+        self.verify_btn = PushButton()
+        self._bind_text(self.verify_btn.setText, "verify_guidance")
+        self.verify_btn.clicked.connect(self._verify_selected_settings)
+        restore_row.addWidget(self.verify_btn)
         return box
 
     def _build_update_box(self) -> QGroupBox:
@@ -307,50 +343,33 @@ class MainWindow(QMainWindow):
         self._bind_text(self.choose_btn.setText, "choose_fw")
         self.choose_btn.clicked.connect(self._choose_firmware)
         row.addWidget(self.choose_btn)
-        hint = QLabel()
-        self._bind_text(hint.setText, "drop_hint")
-        hint.setStyleSheet("color: palette(placeholder-text);")
-        row.addWidget(hint, 1)
+        self.file_label = FileNameLabel(t("fw_none"))
+        self.file_label.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignVCenter)
+        self.file_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.file_label.setWordWrap(True)
+        self.file_label.setMinimumWidth(1)
+        row.addWidget(self.file_label, 1)
         lay.addLayout(row)
+
+        row = QHBoxLayout()
+        self.allow_unknown = QCheckBox(box)
+        self._bind_text(self.allow_unknown.setText, "allow_unknown")
+        self.allow_unknown.setStyleSheet("color: " + self._theme_ink("#c0392b", "#ff8e88"))
+        self.allow_unknown.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+        self.allow_unknown.clicked.connect(self._on_allow_unknown)
+        row.addWidget(self.allow_unknown)
 
         self.firmware_link = QLabel()
         self._update_firmware_link()
         self.firmware_link.setOpenExternalLinks(True)
-        file_row = QHBoxLayout()
-        self.file_label = FileNameLabel(t("fw_none"))
-        self.file_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.file_label.setWordWrap(True)
-        self.file_label.setMinimumWidth(1)
-        file_row.addWidget(self.file_label, 1)
-        self.firmware_link.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
-        file_row.addWidget(self.firmware_link, 0, Qt.AlignmentFlag.AlignTop)
-        lay.addLayout(file_row)
-        self.allow_unknown = QCheckBox(box)
-        self._bind_text(self.allow_unknown.setText, "allow_unknown")
-        self.allow_unknown.setStyleSheet("color: " + self._theme_ink("#c0392b", "#ff8e88"))
-        # Use the same layout origin and native indicator/text columns in every row.
-        self.allow_unknown.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
-        self.allow_unknown.clicked.connect(self._on_allow_unknown)
-        lay.addWidget(self.allow_unknown)
-        self.identity_label = QLabel()
-        bold = QFont()
-        bold.setBold(True)
-        self.identity_label.setFont(bold)
-        self.identity_label.hide()
-        lay.addWidget(self.identity_label)
-
-
-        row = QHBoxLayout()
+        self.firmware_link.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.firmware_link, 1)
+        lay.addLayout(row)
         self.flash_btn = PushButton()
         self._bind_text(self.flash_btn.setText, "flash")
         self.flash_btn.setDefault(True)
         self.flash_btn.clicked.connect(self._start_flash)
-        self.cancel_btn = PushButton()
-        self._bind_text(self.cancel_btn.setText, "cancel")
-        self.cancel_btn.clicked.connect(self._cancel)
-        row.addWidget(self.flash_btn, 1)
-        row.addWidget(self.cancel_btn)
-        lay.addLayout(row)
+        lay.addWidget(self.flash_btn)
 
         return box
 
@@ -384,19 +403,24 @@ class MainWindow(QMainWindow):
 
         return box
 
-    def _build_progress_panel(self) -> QWidget:
-        panel = QWidget()
+    def _build_progress_panel(self) -> QGroupBox:
+        panel = QGroupBox()
+        self._bind_text(panel.setTitle, "operation_status")
+        panel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         lay = QVBoxLayout(panel)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        self.headset_msg = QLabel()
+        self.headset_msg.setWordWrap(True)
+        self.headset_msg.setStyleSheet("color: palette(placeholder-text);")
+        lay.addWidget(self.headset_msg)
         self.stage_label = QLabel()
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 1000)
         self.progress_bar.setTextVisible(False)
         self.eta_label = QLabel()
-        self.eta_label.setStyleSheet("color: palette(placeholder-text);")
         lay.addWidget(self.stage_label)
-        lay.addWidget(self.progress_bar)
         lay.addWidget(self.eta_label)
+        lay.addWidget(self.progress_bar)
         return panel
 
     def _build_log_box(self) -> QWidget:
@@ -450,8 +474,14 @@ class MainWindow(QMainWindow):
         self.settings.setValue("batteryThreshold", value)
         self._update_controls()
 
+    def _battery_level(self) -> Optional[int]:
+        if self.status is not None and 0 <= self.status.battery <= 100:
+            return self.status.battery
+        return None
+
     def _battery_ready(self) -> bool:
-        return self.status is not None and self.status.battery >= self.threshold.value()
+        level = self._battery_level()
+        return level is not None and level >= self.threshold.value()
 
     def _flash_blockers(self) -> list[str]:
         problems = []
@@ -470,32 +500,51 @@ class MainWindow(QMainWindow):
         self.device_combo.setEnabled(idle)
         self.threshold.setEnabled(idle)
         self.backup_btn.setEnabled(idle and self._battery_ready())
-        self.compare_btn.setEnabled(idle and self._battery_ready())
+        ref = self.backup_reference
+        self.select_backup_btn.setEnabled(idle)
+        self.backup_label.setText(ref.path.name if ref else t("backup_none"))
+        self.backup_label.setToolTip(str(ref.path) if ref else "")
+        self.compare_btn.setEnabled(idle and self._battery_ready() and ref is not None)
+        ready = bool(idle and self.settings_backup and self._battery_ready() and self.status and self.status.mac == self.mac
+                     and self.status.firmware == "3.0.1" and device.is_xm4_name(
+                         self.devices[self.device_combo.currentIndex()][1]))
+        self.restore_btn.setEnabled(ready)
+        self.restore_btn.setToolTip(t("restore_tip"))
+        self.verify_btn.setEnabled(ready)
         self.choose_btn.setEnabled(idle)
         self.allow_unknown.setEnabled(idle)
         self.flash_btn.setEnabled(idle and not self._flash_blockers())
-        self.cancel_btn.setVisible(self.busy in ("flash", "backup", "compare"))
+        self.cancel_btn.setVisible(self.busy in ("flash", "backup", "compare", "verify_guidance", "restore"))
 
-        file_state, file_text = "status_no", t("fw_none")
-        version_state, version_text = "status_warning", t("version_unavailable")
+        file_state, file_text = "status_unknown", t("fw_none_status")
+        version_state, version_text = "status_unknown", t("version_unavailable")
         if self.fw_known:
-            file_state, file_text = "status_yes", t("check_file")
-            if connected:
+            file_state, file_text = "status_yes", t("fw_known", model=self.fw_known.model, version=self.fw_known.version)
+            if connected and self.status.firmware:
                 if self.fw_known.version == self.status.firmware:
-                    version_text = t("check_same_version")
+                    version_state, version_text = "status_warning", t("check_same_version")
                 else:
                     version_state, version_text = "status_yes", t("check_version")
         elif self.fw_bytes is not None:
             file_state, file_text = "status_warning", t("file_unrecognized")
 
+        connection_state = "status_unknown"
+        battery_state = "status_unknown"
+        backup_state = "status_unknown"
+        if connected:
+            connection_state = "status_yes"
+            if self._battery_level() is not None:
+                battery_state = "status_yes" if self._battery_ready() else "status_no"
+            backup_state = "status_yes" if self.backup_done else "status_warning"
+        elif self.busy != "status" and self.message_key in ("no_devices", "not_xm4"):
+            connection_state = "status_no"
+
         marks = {
-            "check_connected": ("status_yes" if connected else "status_no", t("check_connected")),
-            "check_battery": ("status_yes" if self._battery_ready() else "status_no",
-                              t("check_battery", min=self.threshold.value())),
+            "check_connected": (connection_state, t("check_connected")),
+            "check_battery": (battery_state, t("check_battery", min=self.threshold.value())),
             "check_file": (file_state, file_text),
             "check_version": (version_state, version_text),
-            "check_backup": ("status_yes" if self.backup_done else "status_warning",
-                             t("check_backup" if self.backup_done else "backup_missing")),
+            "check_backup": (backup_state, t("check_backup" if self.backup_done else "backup_missing")),
         }
         for key, (state, text) in marks.items():
             color = STATUS_COLORS[state]
@@ -511,8 +560,10 @@ class MainWindow(QMainWindow):
             for label in (self.fw_label, self.battery_label):
                 label.setText(t("unknown"))
             return
-        self.fw_label.setText(s.firmware)
-        self.battery_label.setText(f"{s.battery}%" + (f" ({t('charging')})" if s.charging else ""))
+        self.fw_label.setText(s.firmware or t("unknown"))
+        level = self._battery_level()
+        charge = f"{level}%" if level is not None else t("unknown")
+        self.battery_label.setText(charge + (f" ({t('charging')})" if s.charging else ""))
 
     # ---------- background work ----------
 
@@ -603,7 +654,7 @@ class MainWindow(QMainWindow):
         self.message_key, self.message_args = key, kwargs
         text = t(key, **kwargs) if key else ""
         self.headset_msg.setText(text)
-        self.headset_msg.setVisible(bool(text))
+        self._update_status_panel_visibility()
 
     def _on_status_failed(self, error: str) -> None:
         self._headset_message("status_failed", error=error)
@@ -651,15 +702,13 @@ class MainWindow(QMainWindow):
 
     def _start_compare(self) -> None:
         mac = self.mac
-        if mac is None or self.busy or not self._battery_ready():
-            return
-        path, _ = QFileDialog.getOpenFileName(self, t("compare_select"), str(Path.home()), "NVDM (*.bin)")
-        if not path:
+        reference = self.backup_reference
+        if not mac or reference is None or not self.compare_btn.isEnabled():
             return
 
         def work(report: Reporter):
             with KeepAwake("Comparing headphone settings"):
-                return compare_backup(mac, Path(path), report)
+                return compare_backup(mac, reference, report)
 
         self._run("compare", work, self._on_compare_done, self._on_compare_failed, self._on_cancelled)
 
@@ -699,6 +748,142 @@ class MainWindow(QMainWindow):
         self._reset_progress()
         QMessageBox.critical(self, t("error"), t("compare_failed", error=error))
 
+    def _choose_backup(self) -> None:
+        if self.busy:
+            return
+        start = self.backup_reference.path.parent if self.backup_reference else Path.home()
+        path, _ = QFileDialog.getOpenFileName(self, t("compare_select"), str(start), "NVDM (*.bin)")
+        if not path:
+            return
+        try:
+            self.backup_reference = BackupReference.load(Path(path))
+        except Exception as error:
+            self.backup_reference = None
+            self.settings_backup = None
+            self.last_restore_selection = None
+            self._update_controls()
+            QMessageBox.warning(self, t("error"), t("backup_open_error", error=error))
+            return
+        self.settings_backup = SettingsBackup.from_reference(self.backup_reference)
+        self.last_restore_selection = None
+        self._update_controls()
+
+    def _select_settings(self, mac: str, backup: SettingsBackup, *, verify: bool = False) -> tuple[str, ...]:
+        dialog = QDialog(self)
+        dialog.setStyleSheet(PANEL_STYLE + """
+            QScrollArea#settingsList {
+                border: 1px solid palette(mid);
+                border-radius: 6px;
+                background-color: palette(base);
+                padding: 3px;
+            }
+        """)
+        dialog.setWindowTitle(t("verify_guidance" if verify else "restore"))
+        layout = QVBoxLayout(dialog)
+        reference = QLabel(t("compare_reference", name=backup.path.name) + "\nWH-1000XM4  " + mac)
+        reference.setTextFormat(Qt.TextFormat.PlainText)
+        reference.setWordWrap(True)
+        layout.addWidget(reference)
+        select_all = PushButton(t("select_all_settings"))
+        select_all.setAutoDefault(False)
+        select_all.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
+        layout.addWidget(select_all, 0, Qt.AlignmentFlag.AlignLeft)
+        scroll = QScrollArea()
+        scroll.setObjectName("settingsList")
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        choices = QVBoxLayout(content)
+        checks = {}
+        initial = ("beep_guidance",)
+        if verify and self.last_restore_selection and self.last_restore_selection[0] == mac:
+            initial = self.last_restore_selection[1]
+        for key in FORMATS:
+            value = backup.values.get(key, b"")
+            available = supported(key, value)
+            description = value.decode("ascii") if available else t("setting_unavailable")
+            check = QCheckBox(f"{t(key)}  ·  {description}")
+            check.setToolTip(f"config/{key}")
+            check.setObjectName(key)
+            check.setEnabled(available)
+            check.setChecked(available and key in initial)
+            choices.addWidget(check)
+            checks[key] = check
+        choices.addStretch(1)
+        scroll.setWidget(content)
+        layout.addWidget(scroll)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        apply = buttons.addButton(t("verify_guidance" if verify else "apply_guidance"), QDialogButtonBox.ButtonRole.AcceptRole)
+        apply.setDefault(True)
+
+        def refresh_selection():
+            apply.setEnabled(any(check.isChecked() for check in checks.values()))
+
+        def select_available():
+            for check in checks.values():
+                check.setChecked(check.isEnabled())
+
+        select_all.clicked.connect(select_available)
+        for check in checks.values():
+            check.toggled.connect(refresh_selection)
+        refresh_selection()
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.resize(min(530, self.screen().availableGeometry().width()), min(560, self._screen_height()))
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return ()
+        return tuple(key for key, check in checks.items() if check.isChecked())
+
+    def _start_settings_restore(self) -> None:
+        mac = self.mac
+        if not mac or not self.restore_btn.isEnabled():
+            return
+        backup = self.settings_backup
+        if backup is None:
+            return
+        selected = self._select_settings(mac, backup)
+        if not selected:
+            return
+        self.last_restore_selection = mac, selected
+        self.append_log(t("guidance_restore_start", name=backup.path.name))
+
+        def work(report: Reporter):
+            with KeepAwake("Restoring selected headphone settings"):
+                return restore_settings(mac, backup, selected, report)
+
+        self._run("restore", work, self._on_settings_result, self._settings_failed, self._on_cancelled)
+
+    def _verify_selected_settings(self) -> None:
+        mac = self.mac
+        if not mac or not self.verify_btn.isEnabled():
+            return
+        backup = self.settings_backup
+        if backup is None:
+            return
+        selected = self._select_settings(mac, backup, verify=True)
+        if not selected:
+            return
+        self.append_log(t("guidance_verify_start", name=backup.path.name))
+
+        def work(report: Reporter):
+            with KeepAwake("Checking selected headphone settings"):
+                return verify_settings(mac, backup, selected, report)
+
+        self._run("verify_guidance", work, self._on_settings_result, self._settings_failed, self._on_cancelled)
+
+    def _on_settings_result(self, result: SettingsResult) -> None:
+        self._reset_progress()
+        lines = [f"{t(key)} — {t(status)}" for key, status in result.entries.items()]
+        message = "\n".join(lines)
+        warning = any(status in ("unconfirmed", "differs", "not_attempted") for status in result.entries.values())
+        self.append_log(message, "warning" if warning else "success")
+        show = QMessageBox.warning if warning else QMessageBox.information
+        show(self, t("settings_result"), message)
+
+    def _settings_failed(self, error: str) -> None:
+        self._reset_progress()
+        QMessageBox.warning(self, t("settings_result"), t("guidance_failed", error=error))
+
     # ---------- firmware ----------
 
     def _choose_firmware(self) -> None:
@@ -717,23 +902,10 @@ class MainWindow(QMainWindow):
         self.fw_bytes = data
         self.fw_known = identify_firmware(data)
         self.file_label.setText(f"{path.name}  ({len(data):,} B)")
-        self._show_firmware()
         self.append_log(f"Selected {path} ({len(data):,} bytes): "
                         f"{'official ' + self.fw_known.version if self.fw_known else 'unknown image'}",
                         "success" if self.fw_known else "warning")
         self._update_controls()
-
-    def _show_firmware(self) -> None:
-        if self.fw_path is None:
-            self.file_label.setText(t("fw_none"))
-            return
-        self.identity_label.show()
-        if self.fw_known:
-            self.identity_label.setText(t("fw_known", model=self.fw_known.model, version=self.fw_known.version))
-            self.identity_label.setStyleSheet("color: " + self._theme_ink("#197144", "#73d79d"))
-        else:
-            self.identity_label.setText(t("fw_unknown"))
-            self.identity_label.setStyleSheet("color: palette(text);")
 
     def _on_allow_unknown(self, checked: bool) -> None:
         if checked:
@@ -802,7 +974,8 @@ class MainWindow(QMainWindow):
     def _cancel(self) -> None:
         if self.worker is None:
             return
-        answer = QMessageBox.question(self, t("cancel"), t("compare_cancel" if self.busy == "compare" else "cancel_confirm"),
+        prompt = {"restore": "cancel_settings", "compare": "compare_cancel", "verify_guidance": "compare_cancel"}
+        answer = QMessageBox.question(self, t("cancel"), t(prompt.get(self.busy, "cancel_confirm")),
                                       QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                       QMessageBox.StandardButton.No)
         if answer == QMessageBox.StandardButton.Yes and self.worker is not None:
@@ -811,21 +984,31 @@ class MainWindow(QMainWindow):
 
     # ---------- progress ----------
 
+    def _update_status_panel_visibility(self) -> None:
+        progress = self.last_progress is not None
+        self.headset_msg.setVisible(bool(self.message_key))
+        self.stage_label.setVisible(progress)
+        self.eta_label.setVisible(progress and bool(self.eta_label.text()))
+        self.progress_bar.setVisible(progress)
+        self.progress_panel.setVisible(progress or bool(self.message_key))
+
     def _reset_progress(self) -> None:
         self.last_progress = None
         self.stage_label.setText("")
-        self.progress_panel.hide()
         self.eta_label.setText("")
         self.progress_bar.setValue(0)
+        self._update_status_panel_visibility()
         self.cancel_btn.setEnabled(True)
 
     def _on_progress(self, p: Progress) -> None:
-        if self.busy not in ("flash", "backup", "compare"):
+        if self.busy not in ("flash", "backup", "compare", "verify_guidance", "restore"):
             return
         self.last_progress = p
         if self.busy == "flash" and p.stage in FLASH_STAGES:
             n = FLASH_STAGES.index(p.stage) + 1
             self.stage_label.setText(t("step", n=n, total=len(FLASH_STAGES), name=t(f"stage_{p.stage}")))
+        elif p.stage == "settings_restore":
+            self.stage_label.setText(t("stage_settings_restore", done=p.done, total=p.total))
         else:
             self.stage_label.setText(t(f"stage_{p.stage}"))
         if p.stage == "reconnect":
@@ -842,8 +1025,7 @@ class MainWindow(QMainWindow):
             self.eta_label.setText(t("eta", speed=p.bytes_per_s / 1024, left=format_duration(left)))
         else:
             self.eta_label.setText("")
-        self.eta_label.setVisible(bool(self.eta_label.text()))
-        self.progress_panel.show()
+        self._update_status_panel_visibility()
 
     # ---------- log ----------
 
@@ -862,7 +1044,7 @@ class MainWindow(QMainWindow):
             overhead = self.height() - self.controls_scroll.viewport().height()
             return min(self._screen_height(), controls_height + overhead)
         progress_height = 0 if self.progress_panel.isHidden() else (
-            self.progress_panel.sizeHint().height() + self.centralWidget().layout().spacing()
+            self.progress_panel.sizeHint().height() + self.progress_panel.parentWidget().layout().spacing()
         )
         menu_height = 0 if self.menuBar().isNativeMenuBar() else self.menuBar().sizeHint().height()
         return min(self._screen_height(), menu_height + progress_height + controls_height + self.splitter.widget(1).sizeHint().height()
@@ -928,7 +1110,7 @@ class MainWindow(QMainWindow):
         self.load_firmware(Path(event.mimeData().urls()[0].toLocalFile()))
 
     def closeEvent(self, event) -> None:
-        if self.busy in ("flash", "backup", "compare"):
+        if self.busy in ("flash", "backup", "compare", "verify_guidance", "restore"):
             QMessageBox.warning(self, t("warning"), t("busy_close"))
             event.ignore()
             return

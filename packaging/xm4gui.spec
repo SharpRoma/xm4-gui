@@ -1,9 +1,11 @@
 # PyInstaller spec: pyinstaller packaging/xm4gui.spec (run from the repo root via build_macos.sh / build_linux.sh)
 import os
 import sys
+import runpy
 
 block_cipher = None
 root = os.path.abspath(os.path.join(SPECPATH, ".."))
+version = runpy.run_path(os.path.join(root, "xm4gui", "__init__.py"))["__version__"]
 bridge = os.environ.get("XM4_PREBUILT_BRIDGE")
 # "universal2" needs a universal2 Python (python.org installer) and universal2 wheels.
 target_arch = os.environ.get("XM4_TARGET_ARCH") or None
@@ -35,9 +37,9 @@ if sys.platform == "darwin":
         icon=icon,
         bundle_identifier="local.xm4gui.controls",
         info_plist={
-            "CFBundleShortVersionString": "0.1.4",
-            "CFBundleVersion": "0.1.4",
-            "NSBluetoothAlwaysUsageDescription": "XM4 Firmware Tool talks to your Sony WH-1000XM4 over Bluetooth to read its status, back up its calibration and install firmware.",
+            "CFBundleShortVersionString": version,
+            "CFBundleVersion": version,
+            "NSBluetoothAlwaysUsageDescription": "XM4 Controls talks to your Sony WH-1000XM4 over Bluetooth to read its status, back up its calibration and install firmware.",
             "NSHighResolutionCapable": True,
         },
     )
