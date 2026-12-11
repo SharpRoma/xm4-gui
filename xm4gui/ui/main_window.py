@@ -31,10 +31,6 @@ FLASH_STAGES = ["connect", "erase", "program", "verify", "commit", "reconnect"]
 EXPECTED_KB_PER_S = 2.7
 
 
-def short_mac(mac: str) -> str:
-    return mask_mac(mac)
-
-
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
@@ -360,7 +356,7 @@ class MainWindow(QMainWindow):
         self.device_combo.blockSignals(True)
         self.device_combo.clear()
         for mac, name in devices:
-            self.device_combo.addItem(f"{name}  ({short_mac(mac)})")
+            self.device_combo.addItem(f"{name}  ({mac})")
         if target:
             self.device_combo.setCurrentIndex([m for m, _ in devices].index(target))
         self.device_combo.blockSignals(False)

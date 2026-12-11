@@ -42,7 +42,7 @@ def known_file(tmp_path, monkeypatch, version):
 def test_status_is_shown(window):
     assert window.fw_label.text() == "2.5.0"
     assert window.battery_label.text() == "80%"
-    assert "XX:XX:XX" in window.device_combo.currentText()
+    assert window.device_combo.currentText() == f"WH-1000XM4  ({MAC})"
 
 
 def test_flash_button_follows_file_identity(window, tmp_path, monkeypatch):

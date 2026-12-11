@@ -7,7 +7,7 @@ import os
 from PySide6.QtCore import QLocale
 
 EN = {
-    "app_title": "XM4 Controls 0.1.3",
+    "app_title": "XM4 Controls 0.1.4",
     "compare": "Compare with backup",
     "compare_select": "Select a reference NVDM backup",
     "compare_result": "NVDM comparison",
@@ -43,7 +43,7 @@ EN = {
     "fw_filter": "Firmware (*.bin);;All files (*)",
     "drop_hint": "or drop a .bin file onto this window",
     "where_fw": "Where to get the firmware?",
-    "where_fw_url": "https://github.com/SharpRoma/xm4-gui/tree/main/firmware/3.0.1",
+    "where_fw_url": "https://github.com/SharpRoma/xm4-gui#firmware-images",
     "fw_none": "No file selected",
     "fw_known": "Official {model} firmware {version} ✓",
     "fw_unknown": "Unknown file ✗ (not an official WH-1000XM4 image)",
@@ -86,7 +86,7 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 0.1.3",
+    "app_title": "XM4 Controls 0.1.4",
     "compare": "Сравнить с бэкапом",
     "compare_select": "Выберите исходный бэкап NVDM",
     "compare_result": "Сравнение NVDM",
@@ -122,7 +122,7 @@ RU = {
     "fw_filter": "Прошивка (*.bin);;Все файлы (*)",
     "drop_hint": "или перетащите .bin файл в это окно",
     "where_fw": "Где взять прошивку?",
-    "where_fw_url": "https://github.com/SharpRoma/xm4-gui/tree/main/firmware/3.0.1",
+    "where_fw_url": "https://github.com/SharpRoma/xm4-gui#образы-прошивки",
     "fw_none": "Файл не выбран",
     "fw_known": "Официальная прошивка {model} {version} ✓",
     "fw_unknown": "Неизвестный файл ✗ (не официальный образ WH-1000XM4)",
