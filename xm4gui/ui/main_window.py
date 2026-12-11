@@ -11,7 +11,7 @@ from PySide6.QtCore import QEvent, QRect, QSettings, QTimer, Qt
 from PySide6.QtGui import QActionGroup, QFont, QFontDatabase, QPainter
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
-    QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QToolButton, QFrame,
+    QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea, QSpinBox, QSplitter, QFrame,
     QSizePolicy, QStyle, QStyleOptionButton, QVBoxLayout, QWidget,
 )
 
@@ -23,6 +23,7 @@ from ..engine.compare import Comparison, compare_backup
 from ..engine.events import LogLevel, Progress, Reporter
 from ..engine.flash import FlashResult, flash_firmware
 from ..engine.keepawake import KeepAwake
+from .buttons import PushButton, ToolButton
 from .log_view import LogView
 from .strings import format_duration, set_language, t
 from .workers import Worker
@@ -234,7 +235,7 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         self.device_combo = QComboBox()
         self.device_combo.currentIndexChanged.connect(self._on_device_selected)
-        self.refresh_btn = QPushButton()
+        self.refresh_btn = PushButton()
         self._bind_text(self.refresh_btn.setText, "refresh")
         self.refresh_btn.clicked.connect(self.refresh)
         row.addWidget(self.device_combo, 1)
@@ -284,11 +285,11 @@ class MainWindow(QMainWindow):
     def _build_nvdm_box(self) -> QGroupBox:
         box = QGroupBox("NVDM")
 
-        self.backup_btn = QPushButton()
+        self.backup_btn = PushButton()
         self._bind_text(self.backup_btn.setText, "backup")
         self._bind_text(self.backup_btn.setToolTip, "backup_tip")
         self.backup_btn.clicked.connect(self._start_backup)
-        self.compare_btn = QPushButton()
+        self.compare_btn = PushButton()
         self._bind_text(self.compare_btn.setText, "compare")
         self.compare_btn.clicked.connect(self._start_compare)
         actions = QHBoxLayout(box)
@@ -302,7 +303,7 @@ class MainWindow(QMainWindow):
         lay = QVBoxLayout(box)
 
         row = QHBoxLayout()
-        self.choose_btn = QPushButton()
+        self.choose_btn = PushButton()
         self._bind_text(self.choose_btn.setText, "choose_fw")
         self.choose_btn.clicked.connect(self._choose_firmware)
         row.addWidget(self.choose_btn)
@@ -340,11 +341,11 @@ class MainWindow(QMainWindow):
 
 
         row = QHBoxLayout()
-        self.flash_btn = QPushButton()
+        self.flash_btn = PushButton()
         self._bind_text(self.flash_btn.setText, "flash")
         self.flash_btn.setDefault(True)
         self.flash_btn.clicked.connect(self._start_flash)
-        self.cancel_btn = QPushButton()
+        self.cancel_btn = PushButton()
         self._bind_text(self.cancel_btn.setText, "cancel")
         self.cancel_btn.clicked.connect(self._cancel)
         row.addWidget(self.flash_btn, 1)
@@ -404,13 +405,13 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
         row.setSpacing(4)
-        self.log_toggle = QToolButton()
+        self.log_toggle = ToolButton()
         self._bind_text(self.log_toggle.setText, "log")
         self.log_toggle.setCheckable(True)
         self.log_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.log_toggle.setArrowType(Qt.ArrowType.RightArrow)
         self.log_toggle.toggled.connect(self._toggle_log)
-        save = QPushButton()
+        save = PushButton()
         self._bind_text(save.setText, "save_log")
         save.clicked.connect(self._save_log)
         row.addWidget(self.log_toggle)
@@ -420,7 +421,7 @@ class MainWindow(QMainWindow):
         self.log_filter.toggled.connect(self._filter_log)
         row.addWidget(self.log_filter)
         row.addStretch(1)
-        self.copy_btn = QPushButton()
+        self.copy_btn = PushButton()
         self._bind_text(self.copy_btn.setText, "copy_log")
         self.copy_btn.clicked.connect(self._copy_log)
         self.copy_btn.setVisible(False)

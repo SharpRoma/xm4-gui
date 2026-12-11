@@ -2,11 +2,11 @@
 
 Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui). [English below](#english).
 
-**[Скачать XM4 Controls 1.3.11 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-1.3.11-macOS.zip)**
+**[Скачать XM4 Controls 0.1.4 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.4/XM4-Controls-0.1.4-macOS.zip)**
 
 [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
 
-![Интерфейс XM4 Controls на русском. Видны версия, заряд, порог для операций и отдельный раздел NVDM.](docs/screenshot-ru.png)
+![XM4 Controls 0.1.4 в тёмной теме. Русский интерфейс с выбранной прошивкой и результатами проверок.](docs/screenshot-ru.png)
 
 ## Что проверено
 
@@ -40,11 +40,13 @@
 
 Утилита запрашивает по одной странице и сверяет адрес каждого ответа. После четырёх секунд без данных она пишет о паузе в журнал и ждёт на том же соединении до 15 секунд с момента последних данных. При тайм-ауте видны блок, страница, адрес, полученные байты и счётчики Bluetooth-моста macOS. В журнале ошибки выделены красным, предупреждения — жёлтым, успешные этапы — зелёным. В развёрнутом журнале включите **Предупреждения и ошибки**, чтобы видеть только эти события. Кнопки копирования и сохранения выгружают полный журнал сеанса при любом фильтре. В меню **Вид → Тема** можно выбрать системную, светлую или тёмную тему. Выбор сохраняется между запусками.
 
+![Развёрнутый журнал в тёмной теме с русскими подписями и примерами сообщений.](docs/log-ru.png)
+
 ## English
 
-XM4 Controls installs firmware over Bluetooth and backs up and compares calibration and settings for the **Sony WH-1000XM4**. Download the [macOS release](https://github.com/SharpRoma/xm4-gui/releases/tag/v0.1.3) and unzip the app into Applications. The bundle contains Apple Silicon and Intel executables, uses an ad-hoc signature and requires Bluetooth access.
+XM4 Controls installs firmware over Bluetooth and backs up and compares calibration and settings for the **Sony WH-1000XM4**. Download the [macOS release](https://github.com/SharpRoma/xm4-gui/releases/tag/v0.1.4) and unzip the app into Applications. The bundle contains Apple Silicon and Intel executables, uses an ad-hoc signature and requires Bluetooth access.
 
-![XM4 Controls in English, with headset status, NVDM actions and firmware selection.](docs/screenshot-en.png)
+![XM4 Controls 0.1.4 in dark mode. The English interface shows the selected firmware and status checks.](docs/screenshot-en.png)
 
 Hardware testing for this fork was performed on macOS only. A complete 512 KiB backup, active-record comparison and reinstall of stock 3.0.1 were verified. The headset reconnected after reboot. The owner also reported a successful test of the modified 3.0.1 on one WH-1000XM4 headset.
 
@@ -54,6 +56,8 @@ The interface starts in Russian. Choose **Вид → Язык → English** in t
 2. Use **Back up calibration (NVDM)…** and keep the dump private. It includes pairing keys. **Compare with backup** reads the headset again and lists active records that changed, appeared or disappeared. This release supports NVDM backup and comparison only.
 3. Select a [WH-1000XM4 firmware image](firmware/3.0.1/), check its identity and click **Install firmware**. Keep the headset powered and the Mac awake until the operation finishes. The stage indicator stays visible when the log is expanded.
 4. The log highlights errors in red, warnings in amber and successful steps in green. Expand **Log** and select **Warnings and errors** to filter the display. Copy and save always export the full session. **View → Theme** remembers your choice of System, Light or Dark. The reader requests one page at a time, verifies each address and reports a pause after four seconds. The 15-second idle timeout includes that initial pause. Diagnostics include both sides of the macOS Bluetooth bridge.
+
+![Expanded log in dark mode with English controls and sample messages.](docs/log-en.png)
 
 In the **Status** panel, green means a check passed, red means a requirement is missing, and yellow indicates a warning. An unrecognized image stays yellow even after you allow its installation using the checkbox below the filename.
 
@@ -67,8 +71,6 @@ Both downloads are for the **Sony WH-1000XM4** and report version **3.0.1**. Use
 | Modified 3.0.1 | With the audio cable unplugged, noise cancelling starts off after “Power on”. CUSTOM still cycles through modes. The owner reported that the image worked on their WH-1000XM4. | [Modified BIN](https://raw.githubusercontent.com/SharpRoma/xm4-gui/v0.1.3/firmware/3.0.1/WH-1000XM4_3.0.1_wireless-start-off_experimental.bin) |
 
 The modified filename contains `wireless-start-off_experimental`. The app identifies official Sony files by checksum and displays “Unknown file” for this community build. Bluetooth recovery after a failed boot remains unverified.
-
-Builds in this release use the sequence **1.3.1, 1.3.2, 1.3.3, …** under the existing GitHub release **v0.1.3**. The first two archives were previously named 0.1.4 and 0.1.5.
 
 ## Build and test
 
