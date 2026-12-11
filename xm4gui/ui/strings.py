@@ -7,9 +7,10 @@ import os
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
 
 EN = {
-    "app_title": "XM4 Controls 1.3.8",
-    "language": "Interface language",
-    "theme": "Appearance",
+    "app_title": "XM4 Controls 1.3.9",
+    "view": "View",
+    "language": "Language",
+    "theme": "Theme",
     "theme_system": "System",
     "theme_light": "Light",
     "theme_dark": "Dark",
@@ -99,9 +100,10 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 1.3.8",
-    "language": "Язык интерфейса",
-    "theme": "Тема оформления",
+    "app_title": "XM4 Controls 1.3.9",
+    "view": "Вид",
+    "language": "Язык",
+    "theme": "Тема",
     "theme_system": "Системная",
     "theme_light": "Светлая",
     "theme_dark": "Тёмная",

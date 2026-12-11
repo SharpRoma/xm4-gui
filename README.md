@@ -2,7 +2,7 @@
 
 Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui). [English below](#english).
 
-**[Скачать XM4 Controls 1.3.8 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-1.3.8-macOS.zip)**
+**[Скачать XM4 Controls 1.3.9 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-1.3.9-macOS.zip)**
 
 [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
 
@@ -17,7 +17,7 @@
 ## Работа с наушниками
 
 1. Распакуйте ZIP, перенесите **XM4 Controls.app** в «Программы» и разрешите приложению доступ к Bluetooth при первом запросе. У macOS-сборки локальная подпись, она не проходила нотариальную проверку Apple.
-   При первом запуске интерфейс на русском. Переключатель **RU / EN** справа вверху меняет язык сразу и запоминает выбор.
+   При первом запуске интерфейс на русском. Выберите **Вид → Язык → English** в строке меню macOS, чтобы переключиться на английский. Приложение запомнит выбор.
 2. Подключите WH-1000XM4 к Mac и нажмите **Найти**. В списке устройств и журнале отображается полный Bluetooth MAC-адрес. При копировании или сохранении журнала в него попадают все шесть байт адреса. В одной строке показаны версия прошивки, заряд батареи и поле «Мин. заряд» для изменения порога операций. По умолчанию порог равен 50% и сохраняется между запусками.
 3. В разделе **NVDM** нажмите **Резервная копия калибровки (NVDM)…**. Приложение сохранит файл и контрольную сумму рядом с ним. Храните копию у себя — она содержит в том числе ключи сопряжения.
 4. Для обновления выберите файл прошивки или перетащите его в окно, проверьте результат распознавания, нажмите **Установить прошивку** и подтвердите. Держите наушники рядом с Mac и оставьте крышку открытой до завершения операции. Этап, скорость и оставшееся время видны и при развёрнутом журнале.
@@ -38,7 +38,7 @@
 
 ### Диагностика бэкапа
 
-Утилита запрашивает по одной странице и сверяет адрес каждого ответа. После четырёх секунд без данных она пишет о паузе в журнал и ждёт на том же соединении до 15 секунд с момента последних данных. При тайм-ауте видны блок, страница, адрес, полученные байты и счётчики Bluetooth-моста macOS. В журнале ошибки выделены красным, предупреждения — жёлтым, успешные этапы — зелёным. В развёрнутом журнале включите **Предупреждения и ошибки**, чтобы видеть только эти события. Кнопки копирования и сохранения выгружают полный журнал сеанса при любом фильтре. Рядом с RU/EN можно выбрать системную, светлую или тёмную тему. Выбор сохраняется между запусками.
+Утилита запрашивает по одной странице и сверяет адрес каждого ответа. После четырёх секунд без данных она пишет о паузе в журнал и ждёт на том же соединении до 15 секунд с момента последних данных. При тайм-ауте видны блок, страница, адрес, полученные байты и счётчики Bluetooth-моста macOS. В журнале ошибки выделены красным, предупреждения — жёлтым, успешные этапы — зелёным. В развёрнутом журнале включите **Предупреждения и ошибки**, чтобы видеть только эти события. Кнопки копирования и сохранения выгружают полный журнал сеанса при любом фильтре. В меню **Вид → Тема** можно выбрать системную, светлую или тёмную тему. Выбор сохраняется между запусками.
 
 ## English
 
@@ -48,12 +48,12 @@ XM4 Controls installs firmware over Bluetooth and backs up and compares calibrat
 
 Hardware testing for this fork was performed on macOS only. A complete 512 KiB backup, active-record comparison and reinstall of stock 3.0.1 were verified. The headset reconnected after reboot. The owner also reported a successful test of the modified 3.0.1 on one WH-1000XM4 headset.
 
-The interface starts in Russian. Select **EN** at the top right to switch to English. The app remembers your choice.
+The interface starts in Russian. Choose **Вид → Язык → English** in the macOS menu bar to switch to English. The app remembers your choice.
 
 1. Connect the headset to the Mac and click **Find**. The device selector and log show full Bluetooth MAC addresses. Copied and saved logs include all six bytes of each address. The minimum charge for operations defaults to 50% and can be adjusted under **Headphones**.
 2. Use **Back up calibration (NVDM)…** and keep the dump private. It includes pairing keys. **Compare with backup** reads the headset again and lists active records that changed, appeared or disappeared. This release supports NVDM backup and comparison only.
 3. Select a [WH-1000XM4 firmware image](firmware/3.0.1/), check its identity and click **Install firmware**. Keep the headset powered and the Mac awake until the operation finishes. The stage indicator stays visible when the log is expanded.
-4. The log highlights errors in red, warnings in amber and successful steps in green. Expand **Log** and select **Warnings and errors** to filter the display. Copy and save always export the full session. The theme selector beside RU/EN remembers your choice of System, Light or Dark. The reader requests one page at a time, verifies each address and reports a pause after four seconds. The 15-second idle timeout includes that initial pause. Diagnostics include both sides of the macOS Bluetooth bridge.
+4. The log highlights errors in red, warnings in amber and successful steps in green. Expand **Log** and select **Warnings and errors** to filter the display. Copy and save always export the full session. **View → Theme** remembers your choice of System, Light or Dark. The reader requests one page at a time, verifies each address and reports a pause after four seconds. The 15-second idle timeout includes that initial pause. Diagnostics include both sides of the macOS Bluetooth bridge.
 
 In the **Status** panel, green means a check passed, red means a requirement is missing, and yellow indicates a warning. An unrecognized image stays yellow even after you allow its installation using the checkbox below the filename.
 

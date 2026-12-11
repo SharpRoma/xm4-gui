@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from PySide6.QtCore import QEvent, QRect, QSettings, QTimer, Qt
-from PySide6.QtGui import QFont, QFontDatabase, QPainter
+from PySide6.QtGui import QActionGroup, QFont, QFontDatabase, QPainter
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QToolButton, QFrame,
@@ -129,7 +129,7 @@ class MainWindow(QMainWindow):
         controls = QVBoxLayout(self.controls_panel)
         controls.setContentsMargins(0, 0, 0, 0)
         controls.setAlignment(Qt.AlignmentFlag.AlignTop)
-        controls.addLayout(self._build_appearance_row())
+        self._build_view_menu()
         controls.addWidget(self._build_headset_box())
         controls.addWidget(self._build_nvdm_box())
         controls.addWidget(self._build_update_box())
@@ -167,8 +167,6 @@ class MainWindow(QMainWindow):
         self.settings.setValue("language", self.language)
         for setter, key, suffix in self.text_bindings:
             setter(t(key) + suffix)
-        for index in range(self.theme_picker.count()):
-            self.theme_picker.setItemText(index, t("theme_" + self.theme_picker.itemData(index)))
         self._show_firmware()
         self._show_status()
         self._update_firmware_link()
@@ -177,8 +175,7 @@ class MainWindow(QMainWindow):
         if self.last_progress is not None:
             self._on_progress(self.last_progress)
 
-    def _change_theme(self) -> None:
-        theme = self.theme_picker.currentData()
+    def _change_theme(self, theme: str) -> None:
         QApplication.styleHints().setColorScheme(THEMES[theme])
         self.settings.setValue("theme", theme)
 
@@ -199,27 +196,35 @@ class MainWindow(QMainWindow):
         color = self._theme_ink("#175fbf", "#84baff")
         self.firmware_link.setText(f'<a style="color: {color}" href="{t("where_fw_url")}">{t("where_fw")}</a>')
 
-    def _build_appearance_row(self) -> QHBoxLayout:
-        row = QHBoxLayout()
-        row.addStretch()
-        self.theme_picker = QComboBox()
-        for theme in THEMES:
-            self.theme_picker.addItem(t("theme_" + theme), theme)
-        theme_index = self.theme_picker.findData(self.settings.value("theme", "system"))
-        self.theme_picker.setCurrentIndex(max(0, theme_index))
-        QApplication.styleHints().setColorScheme(THEMES[self.theme_picker.currentData()])
-        self._bind_text(self.theme_picker.setAccessibleName, "theme")
-        self._bind_text(self.theme_picker.setToolTip, "theme")
-        self.theme_picker.currentIndexChanged.connect(self._change_theme)
-        row.addWidget(self.theme_picker)
-        self.language_picker = QComboBox()
-        self.language_picker.addItems(["RU", "EN"])
-        self.language_picker.setCurrentText(self.language.upper())
-        self._bind_text(self.language_picker.setAccessibleName, "language")
-        self._bind_text(self.language_picker.setToolTip, "language")
-        self.language_picker.currentTextChanged.connect(self._change_language)
-        row.addWidget(self.language_picker)
-        return row
+    def _build_view_menu(self) -> None:
+        view = self.menuBar().addMenu(t("view"))
+        self._bind_text(view.setTitle, "view")
+        language_menu = view.addMenu(t("language"))
+        self._bind_text(language_menu.setTitle, "language")
+        self.language_group = QActionGroup(language_menu)
+        for code, label in (("ru", "Русский"), ("en", "English")):
+            action = language_menu.addAction(label)
+            self.language_group.addAction(action)
+            action.setData(code)
+            action.setCheckable(True)
+            action.setChecked(code == self.language)
+        self.language_group.triggered.connect(lambda action: self._change_language(action.data()))
+
+        theme_menu = view.addMenu(t("theme"))
+        self._bind_text(theme_menu.setTitle, "theme")
+        self.theme_group = QActionGroup(theme_menu)
+        selected = self.settings.value("theme", "system")
+        if selected not in THEMES:
+            selected = "system"
+        for code in THEMES:
+            action = theme_menu.addAction(t("theme_" + code))
+            self._bind_text(action.setText, "theme_" + code)
+            self.theme_group.addAction(action)
+            action.setData(code)
+            action.setCheckable(True)
+            action.setChecked(code == selected)
+        QApplication.styleHints().setColorScheme(THEMES[selected])
+        self.theme_group.triggered.connect(lambda action: self._change_theme(action.data()))
 
     def _build_headset_box(self) -> QGroupBox:
         box = QGroupBox()
@@ -848,7 +853,8 @@ class MainWindow(QMainWindow):
         progress_height = 0 if self.progress_panel.isHidden() else (
             self.progress_panel.sizeHint().height() + self.centralWidget().layout().spacing()
         )
-        return min(self._screen_height(), progress_height + controls_height + self.splitter.widget(1).sizeHint().height()
+        menu_height = 0 if self.menuBar().isNativeMenuBar() else self.menuBar().sizeHint().height()
+        return min(self._screen_height(), menu_height + progress_height + controls_height + self.splitter.widget(1).sizeHint().height()
                    + self.splitter.handleWidth() + margins.top() + margins.bottom())
 
     def _fit_collapsed(self) -> None:

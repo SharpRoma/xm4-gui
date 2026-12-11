@@ -211,6 +211,10 @@ def test_step_stays_visible_when_expanded_log_takes_space(window, qtbot):
         window.busy = None
 
 
+def select_option(group, code):
+    next(action for action in group.actions() if action.data() == code).trigger()
+
+
 def test_language_switch_preserves_active_operation(window, tmp_path, monkeypatch):
     fw = known_file(tmp_path, monkeypatch, "2.6.0")
     window.load_firmware(fw)
@@ -218,7 +222,7 @@ def test_language_switch_preserves_active_operation(window, tmp_path, monkeypatc
     try:
         window._on_progress(Progress("program", 50, 100, 2700))
         log = window._log_text()
-        window.language_picker.setCurrentText("RU")
+        select_option(window.language_group, "ru")
         assert window.refresh_btn.text() == "Найти"
         assert "#образы-прошивки" in window.firmware_link.text()
         assert "Официальная" in window.identity_label.text()
@@ -226,7 +230,7 @@ def test_language_switch_preserves_active_operation(window, tmp_path, monkeypatc
         assert window.progress_bar.value() == 500
         assert window._log_text() == log
         assert window.fw_path == fw and window.busy == "flash"
-        window.language_picker.setCurrentText("EN")
+        select_option(window.language_group, "en")
         assert window.refresh_btn.text() == "Find"
         assert "#firmware-images" in window.firmware_link.text()
         assert "Step 3/6" in window.stage_label.text()
@@ -239,13 +243,13 @@ def test_language_defaults_to_russian_and_remembers_english(window, qtbot, monke
     first = main_window.MainWindow()
     qtbot.addWidget(first)
     qtbot.waitUntil(lambda: first.busy is None)
-    assert first.language_picker.currentText() == "RU"
+    assert first.language_group.checkedAction().data() == "ru"
     assert first.refresh_btn.text() == "Найти"
-    first.language_picker.setCurrentText("EN")
+    select_option(first.language_group, "en")
     second = main_window.MainWindow()
     qtbot.addWidget(second)
     qtbot.waitUntil(lambda: second.busy is None)
-    assert second.language_picker.currentText() == "EN"
+    assert second.language_group.checkedAction().data() == "en"
     assert second.refresh_btn.text() == "Find"
 
 
@@ -258,7 +262,7 @@ def test_status_columns_and_firmware_filename_wrap(window, qtbot, tmp_path):
     window.show()
     window.load_firmware(path)
     for language in ("RU", "EN"):
-        window.language_picker.setCurrentText(language)
+        select_option(window.language_group, language.lower())
         option = QStyleOptionButton()
         checkbox = window.allow_unknown
         checkbox.initStyleOption(option)
@@ -292,7 +296,7 @@ def test_unknown_file_warning_and_status_panel(window, qtbot, tmp_path):
     window._update_controls()
     assert window.flash_btn.isEnabled()
     assert caption.accessibleDescription() == "Warning"
-    window.language_picker.setCurrentText("RU")
+    select_option(window.language_group, "ru")
     assert panel.title() == "Статусы"
     assert caption.accessibleDescription() == "Предупреждение"
 
@@ -362,15 +366,26 @@ def test_filter_keeps_full_export_and_receives_live_events(window, qtbot, tmp_pa
 
 
 def test_theme_selection_persists_across_language_and_restart(window, qtbot):
-    picker = window.theme_picker
-    assert picker.currentData() == "system"
-    picker.setCurrentIndex(picker.findData("dark"))
-    window.language_picker.setCurrentText("RU")
-    assert picker.currentText() == "Тёмная"
+    language_menu = window.language_group.parent()
+    theme_menu = window.theme_group.parent()
+    view = language_menu.parentWidget()
+    assert window.menuBar().actions() == [view.menuAction()]
+    select_option(window.language_group, "en")
+    assert view.title() == "View"
+    assert [action.text() for action in view.actions()] == ["Language", "Theme"]
+    assert view.actions() == [language_menu.menuAction(), theme_menu.menuAction()]
+    assert language_menu.actions() == window.language_group.actions()
+    assert theme_menu.actions() == window.theme_group.actions()
+    assert window.theme_group.checkedAction().data() == "system"
+    select_option(window.theme_group, "dark")
+    select_option(window.language_group, "ru")
+    assert view.title() == "Вид"
+    assert [action.text() for action in view.actions()] == ["Язык", "Тема"]
+    assert [action.text() for action in window.theme_group.actions() if action.isChecked()] == ["Тёмная"]
     other = main_window.MainWindow()
     qtbot.addWidget(other)
     qtbot.waitUntil(lambda: other.busy is None)
-    assert other.theme_picker.currentData() == "dark"
-    other.theme_picker.setCurrentIndex(other.theme_picker.findData("light"))
+    assert other.theme_group.checkedAction().data() == "dark"
+    select_option(other.theme_group, "light")
     assert other.settings.value("theme") == "light"
-    other.theme_picker.setCurrentIndex(other.theme_picker.findData("system"))
+    select_option(other.theme_group, "system")
