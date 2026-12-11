@@ -6,12 +6,12 @@ import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtCore import QEvent, QSettings, QTimer, Qt
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtCore import QEvent, QRect, QSettings, QTimer, Qt
+from PySide6.QtGui import QFont, QFontDatabase, QPainter
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
     QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QToolButton, QFrame,
-    QVBoxLayout, QWidget,
+    QSizePolicy, QStyle, QStyleOptionButton, QVBoxLayout, QWidget,
 )
 
 from xm4_optimizer.firmware import KnownFirmware, identify_firmware
@@ -29,6 +29,28 @@ DEFAULT_MIN_BATTERY = 50
 FLASH_STAGES = ["connect", "erase", "program", "verify", "commit", "reconnect"]
 # Throughput measured on a real headset (~2.7 KB/s), used for the time estimate in the dialog.
 EXPECTED_KB_PER_S = 2.7
+
+
+class FileNameLabel(QLabel):
+    # QLabel's default word wrapping clips long filenames without spaces.
+    flags = Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWrapAnywhere
+
+    def heightForWidth(self, width: int) -> int:
+        return self.fontMetrics().boundingRect(QRect(0, 0, max(1, width), 0), self.flags, self.text()).height()
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self.setMinimumHeight(self.heightForWidth(self.width()))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.setMinimumHeight(self.heightForWidth(event.size().width()))
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        painter.drawText(self.contentsRect(), self.flags, self.text())
 
 
 class MainWindow(QMainWindow):
@@ -193,26 +215,50 @@ class MainWindow(QMainWindow):
         self.firmware_link = QLabel()
         self._update_firmware_link()
         self.firmware_link.setOpenExternalLinks(True)
-        lay.addWidget(self.firmware_link)
-
-        self.file_label = QLabel(t("fw_none"))
+        file_row = QHBoxLayout()
+        self.file_label = FileNameLabel(t("fw_none"))
+        self.file_label.setTextFormat(Qt.TextFormat.PlainText)
         self.file_label.setWordWrap(True)
+        self.file_label.setMinimumWidth(1)
+        file_row.addWidget(self.file_label, 1)
+        self.firmware_link.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        file_row.addWidget(self.firmware_link, 0, Qt.AlignmentFlag.AlignTop)
+        lay.addLayout(file_row)
         self.identity_label = QLabel()
         bold = QFont()
         bold.setBold(True)
         self.identity_label.setFont(bold)
-        lay.addWidget(self.file_label)
         lay.addWidget(self.identity_label)
 
-        self.checks: dict[str, QLabel] = {}
-        for key in ("check_connected", "check_battery", "check_file", "check_version", "check_backup"):
-            label = QLabel()
-            self.checks[key] = label
-            lay.addWidget(label)
-
-        self.allow_unknown = QCheckBox()
+        self.allow_unknown = QCheckBox(box)
         self._bind_text(self.allow_unknown.setText, "allow_unknown")
         self.allow_unknown.setStyleSheet("color: #c0392b;")
+        # Use the same layout origin and native indicator/text columns in every row.
+        self.allow_unknown.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+        option = QStyleOptionButton()
+        self.allow_unknown.initStyleOption(option)
+        option.rect.setSize(self.allow_unknown.sizeHint())
+        style = self.allow_unknown.style()
+        indicator = style.subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, self.allow_unknown)
+        contents = style.subElementRect(QStyle.SubElement.SE_CheckBoxContents, option, self.allow_unknown)
+        native_layout = style.subElementRect(QStyle.SubElement.SE_CheckBoxLayoutItem, option, self.allow_unknown)
+        visible_height = option.rect.height() - 2 * max(0, native_layout.top())
+        diameter = min(indicator.width(), indicator.height(), visible_height)
+        left = indicator.x() + (indicator.width() - diameter) // 2
+
+        self.checks: dict[str, tuple[QLabel, QLabel]] = {}
+        for key in ("check_connected", "check_battery", "check_file", "check_version", "check_backup"):
+            row = QHBoxLayout()
+            row.setContentsMargins(left, 0, 0, 0)
+            row.setSpacing(max(0, contents.x() - left - diameter))
+            dot = QLabel()
+            dot.setFixedSize(diameter, diameter)
+            caption = QLabel()
+            self.checks[key] = (dot, caption)
+            row.addWidget(dot, 0, Qt.AlignmentFlag.AlignVCenter)
+            row.addWidget(caption, 1)
+            lay.addLayout(row)
+
         self.allow_unknown.clicked.connect(self._on_allow_unknown)
         lay.addWidget(self.allow_unknown)
 
@@ -316,19 +362,21 @@ class MainWindow(QMainWindow):
 
         same_version = connected and self.fw_known is not None and self.fw_known.version == self.status.firmware
         marks = {
-            "check_connected": (connected, True),
-            "check_battery": (self._battery_ready(), True),
-            "check_file": (self.fw_bytes is not None and (self.fw_known is not None or self.allow_unknown.isChecked()), True),
-            "check_version": (not same_version, False),
-            "check_backup": (self.backup_done, False),
+            "check_connected": connected,
+            "check_battery": self._battery_ready(),
+            "check_file": self.fw_known is not None,
+            "check_version": connected and self.fw_known is not None and not same_version,
+            "check_backup": self.backup_done,
         }
-        for key, (ok, required) in marks.items():
-            sign = "✓" if ok else ("✗" if required else "!")
-            color = "#27ae60" if ok else ("#c0392b" if required else "#d68910")
+        for key, ok in marks.items():
+            color = "#27ae60" if ok else "#c0392b"
             text = t(key, min=self.threshold.value()) if key == "check_battery" else t(key)
             if key == "check_version" and same_version:
                 text = t("check_same_version")
-            self.checks[key].setText(f'<span style="color:{color}">{sign}</span> {text}')
+            dot, caption = self.checks[key]
+            dot.setStyleSheet(f"background-color: {color}; border-radius: {dot.width() / 2:g}px;")
+            caption.setText(text)
+            caption.setAccessibleDescription(t("status_yes" if ok else "status_no"))
 
     def _show_status(self) -> None:
         s = self.status

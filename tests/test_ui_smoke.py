@@ -62,13 +62,13 @@ def test_low_battery_blocks_flash(window, tmp_path, monkeypatch):
     window.status = status(battery=30)
     window.load_firmware(known_file(tmp_path, monkeypatch, "2.6.0"))
     assert not window.flash_btn.isEnabled()
-    assert "✗" in window.checks["check_battery"].text()
+    assert "#c0392b" in window.checks["check_battery"][0].styleSheet()
 
 
 def test_same_version_is_only_a_warning(window, tmp_path, monkeypatch):
     window.load_firmware(known_file(tmp_path, monkeypatch, "2.5.0"))
     assert window.flash_btn.isEnabled()
-    assert "!" in window.checks["check_version"].text()
+    assert "#c0392b" in window.checks["check_version"][0].styleSheet()
 
 
 def test_progress_disables_cancel_at_commit(window):
@@ -247,3 +247,26 @@ def test_language_defaults_to_russian_and_remembers_english(window, qtbot, monke
     qtbot.waitUntil(lambda: second.busy is None)
     assert second.language_picker.currentText() == "EN"
     assert second.refresh_btn.text() == "Find"
+
+
+def test_status_columns_and_firmware_filename_wrap(window, qtbot, tmp_path):
+    from PySide6.QtWidgets import QStyle, QStyleOptionButton
+
+    path = tmp_path / ("W" * 192 + ".bin")
+    path.write_bytes(b"test")
+    window.resize(window.minimumWidth(), window.height())
+    window.show()
+    window.load_firmware(path)
+    for language in ("RU", "EN"):
+        window.language_picker.setCurrentText(language)
+        option = QStyleOptionButton()
+        checkbox = window.allow_unknown
+        checkbox.initStyleOption(option)
+        left = checkbox.x() + checkbox.style().subElementRect(
+            QStyle.SubElement.SE_CheckBoxContents, option, checkbox).x()
+        qtbot.waitUntil(lambda: all(label.x() == left for _, label in window.checks.values()))
+        label = window.file_label
+        qtbot.waitUntil(lambda: label.height() >= label.heightForWidth(label.width()))
+        assert label.height() >= 3 * label.fontMetrics().height()
+        assert label.y() == window.firmware_link.y()
+        assert label.geometry().right() < window.firmware_link.x()

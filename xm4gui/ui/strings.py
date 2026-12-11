@@ -7,7 +7,7 @@ import os
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
 
 EN = {
-    "app_title": "XM4 Controls 1.3.3",
+    "app_title": "XM4 Controls 1.3.4",
     "language": "Interface language",
     "compare": "Compare with backup",
     "compare_select": "Select a reference NVDM backup",
@@ -46,11 +46,13 @@ EN = {
     "where_fw": "Where to get the firmware?",
     "where_fw_url": "https://github.com/SharpRoma/xm4-gui#firmware-images",
     "fw_none": "No file selected",
-    "fw_known": "Official {model} firmware {version} ✓",
-    "fw_unknown": "Unknown file ✗ (not an official WH-1000XM4 image)",
+    "fw_known": "Official {model} firmware {version} ●",
+    "fw_unknown": "Unknown file ● (not an official WH-1000XM4 image)",
     "fw_read_failed": "Could not read the file: {error}",
     "allow_unknown": "Allow unknown images (dangerous)",
     "allow_unknown_confirm": "Flashing a file that is not a known official image can brick the headphones. Enable anyway?",
+    "status_yes": "Condition met",
+    "status_no": "Condition not met",
     "check_connected": "Headphones connected",
     "check_battery": "Battery at least {min}%",
     "check_backup": "Calibration backup made (recommended)",
@@ -87,7 +89,7 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 1.3.3",
+    "app_title": "XM4 Controls 1.3.4",
     "language": "Язык интерфейса",
     "compare": "Сравнить с бэкапом",
     "compare_select": "Выберите исходный бэкап NVDM",
@@ -126,11 +128,13 @@ RU = {
     "where_fw": "Где взять прошивку?",
     "where_fw_url": "https://github.com/SharpRoma/xm4-gui#образы-прошивки",
     "fw_none": "Файл не выбран",
-    "fw_known": "Официальная прошивка {model} {version} ✓",
-    "fw_unknown": "Неизвестный файл ✗ (не официальный образ WH-1000XM4)",
+    "fw_known": "Официальная прошивка {model} {version} ●",
+    "fw_unknown": "Неизвестный файл ● (не официальный образ WH-1000XM4)",
     "fw_read_failed": "Не удалось прочитать файл: {error}",
     "allow_unknown": "Разрешить неизвестные образы (опасно)",
     "allow_unknown_confirm": "Прошивка файла, который не является известным официальным образом, может превратить наушники в кирпич. Всё равно включить?",
+    "status_yes": "Условие выполнено",
+    "status_no": "Условие не выполнено",
     "check_connected": "Наушники подключены",
     "check_battery": "Заряд не меньше {min}%",
     "check_backup": "Сделана резервная копия калибровки (рекомендуется)",
