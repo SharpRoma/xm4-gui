@@ -1,14 +1,33 @@
-# WH-1000XM4 firmware 3.0.1
+# Прошивки 3.0.1 для Sony WH-1000XM4
 
-| Image | Purpose | Verification |
+[English firmware guide](README.en.md) · [Инструкция по установке](../../README.md#установка-прошивки) · [Резервная копия и NVDM](../../README.md#работа-с-nvdm)
+
+Все четыре файла предназначены для **WH-1000XM4** (MDRID294300). Наушники показывают версию **3.0.1** с каждым из них. Для выбора смотрите на имя файла, для проверки загрузки — на SHA-256.
+
+| Скачать файл | Что произойдёт при включении без аудиокабеля | Управление режимами |
 | --- | --- | --- |
-| [Stock 3.0.1](UPG_3.0.1_enc.bin) | Original Sony image for WH-1000XM4, model code MDRID294300 | Stock reinstall and Bluetooth reconnection tested on macOS |
-| [Experimental 3.0.1](WH-1000XM4_3.0.1_wireless-start-off_experimental.bin) | Starts with noise cancelling off after “Power on” when no cable is attached, retaining normal CUSTOM button operation | Owner confirmed the image worked on one WH-1000XM4 after installation from macOS. Bluetooth recovery after a failed boot remains unverified |
+| [Оригинал Sony](https://raw.githubusercontent.com/SharpRoma/xm4-gui/main/firmware/3.0.1/UPG_3.0.1_enc.bin) | Включится шумоподавление (ANC). | Штатное управление Sony. Переустановка поверх оригинальной 3.0.1 и переподключение к Mac проверены. |
+| [Старт с выключенными режимами](https://raw.githubusercontent.com/SharpRoma/xm4-gui/main/firmware/3.0.1/WH-1000XM4_3.0.1_wireless-start-off_experimental.bin) | После «Power on» ANC и Ambient Sound выключены. | При необходимости ANC или Ambient Sound можно включить через CUSTOM или Sound Connect. |
+| [Старт с Ambient Sound](https://raw.githubusercontent.com/SharpRoma/xm4-gui/main/firmware/3.0.1/WH-1000XM4_3.0.1_wireless-start-ambient_experimental.bin) | После «Power on» сразу слышно окружение через Ambient Sound. | CUSTOM сохраняет штатное переключение. ANC доступно и через Sound Connect. |
+| [Без шумоподавления](https://raw.githubusercontent.com/SharpRoma/xm4-gui/main/firmware/3.0.1/WH-1000XM4_3.0.1_no-anc_off-ambient_experimental.bin) | После «Power on» оба режима выключены. | CUSTOM переключает «Выкл.» ↔ Ambient Sound. **В Sony Sound Connect кнопка шумоподавления не нажимается** — выбрать ANC в этой версии нельзя. |
 
-Both images are 4,151,872 bytes. The device reports the same firmware version for both variants if installation succeeds. The experimental image is a community modification. Use the filenames and [SHA-256 checksums](SHA256SUMS) to identify them. To verify both downloads from this directory, run:
+Переключение через CUSTOM предполагает, что кнопке назначено управление окружающим звуком. Владелец протестировал все три экспериментальных образа на одной паре WH-1000XM4 с macOS и подтвердил поведение кнопки в Sound Connect для версии без ANC.
+
+## Проверка и установка
+
+1. Скачайте нужный BIN и откройте Terminal в папке загрузки. Чтобы проверить один файл, выполните команду ниже, подставив его имя. Сравните результат со строкой этого файла в [списке SHA-256](SHA256SUMS).
+
+   ```sh
+   shasum -a 256 WH-1000XM4_3.0.1_no-anc_off-ambient_experimental.bin
+   ```
+
+2. Перед любой операцией отключите наушники от Sony Sound Connect, телефона и других устройств. Оставьте Bluetooth-соединение только с этим Mac. Сохраните бэкап NVDM. Выберите скачанный файл в блоке обновления прошивки. Для трёх экспериментальных BIN включите **Разрешить неизвестные образы** после проверки суммы.
+3. После любой перепрошивки наушники перезагружаются и мигают синим. Это нормально. Дождитесь окончания операции в утилите, переподключитесь к Mac и проверьте версию и поведение выбранного образа. Возможность восстановления по Bluetooth после неудачной загрузки прошивки не подтверждена.
+
+Если у вас скачаны все четыре BIN и файл `SHA256SUMS`, их можно проверить одной командой из общей папки.
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 ```
 
-The stock image is also available in the [MDR_Proxy archive](https://github.com/lzghzr/MDR_Proxy/tree/master/firmware/2943/MDRID294300). The NVDM backup created by the app contains device-specific data and is unsuitable for the firmware installer.
+[Другие оригинальные прошивки в архиве MDR_Proxy](https://github.com/lzghzr/MDR_Proxy/tree/master/firmware/2943/MDRID294300)

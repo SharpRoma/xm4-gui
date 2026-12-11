@@ -1,78 +1,112 @@
 # XM4 Controls
 
-Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui).
+Утилита для **Sony WH-1000XM4** на macOS. Устанавливает прошивку по Bluetooth, сохраняет настройки и калибровку наушников и показывает, какие записи изменились после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui).
 
-**[English below](#english).**
+**[English below](#english)**
 
-**[Скачать XM4 Controls 0.1.4 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.4/XM4-Controls-0.1.4-macOS.zip)**
+[Скачать XM4 Controls 0.1.4 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.4/XM4-Controls-0.1.4-macOS.zip) · [Описание и загрузка прошивок на русском](firmware/3.0.1/README.md) · [Работа с NVDM](#работа-с-nvdm)
 
-[Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
+**Перед любой операцией отключите наушники от Sony | Sound Connect и разорвите Bluetooth-соединение с телефоном и другими устройствами. Оставьте WH-1000XM4 подключёнными только к компьютеру, на котором запущена утилита.** Это относится и к чтению бэкапа, и к проверкам, в том числе при включённом подключении к двум устройствам.
 
-![XM4 Controls 0.1.4 в тёмной теме. Русский интерфейс с выбранной прошивкой и результатами проверок.](docs/main-window-ru-dark-0.1.4.png)
+Публичная **0.1.4** поддерживает установку прошивки, создание бэкапа и сравнение NVDM. На скриншотах показана **тестовая 1.4.11**, в которой также доступны восстановление и сверка выбранных настроек. Адрес устройства и данные бэкапа на скриншотах приведены для примера.
 
-## Что проверено
-
-Проверка с реальными WH-1000XM4 проводилась только на macOS. Удалось полностью прочитать 512 КиБ NVDM, сравнить активные записи и переустановить оригинальную 3.0.1 поверх той же версии. После проверки целостности и перезагрузки наушники снова подключились и сообщили версию 3.0.1. В этом запуске от начала установки до переподключения прошло около 16 минут.
-
-Владелец также подтвердил работу модифицированной 3.0.1 на одной паре WH-1000XM4 после установки с Mac. Сборка приложения содержит исполняемые файлы для Apple Silicon и Intel. Проверки на Linux для этого форка не проводились.
-
-## Работа с наушниками
-
-1. Распакуйте ZIP, перенесите **XM4 Controls.app** в «Программы» и разрешите приложению доступ к Bluetooth при первом запросе. У macOS-сборки локальная подпись, она не проходила нотариальную проверку Apple.
-   При первом запуске интерфейс на русском. Выберите **Вид → Язык → English** в строке меню macOS, чтобы переключиться на английский. Приложение запомнит выбор.
-2. Подключите WH-1000XM4 к Mac и нажмите **Найти**. В списке устройств и журнале отображается полный Bluetooth MAC-адрес. При копировании или сохранении журнала в него попадают все шесть байт адреса. В одной строке показаны версия прошивки, заряд батареи и поле «Мин. заряд» для изменения порога операций. По умолчанию порог равен 50% и сохраняется между запусками.
-3. В разделе **NVDM** нажмите **Резервная копия калибровки (NVDM)…**. Приложение сохранит файл и контрольную сумму рядом с ним. Храните копию у себя — она содержит в том числе ключи сопряжения.
-4. Для обновления выберите файл прошивки или перетащите его в окно, проверьте результат распознавания, нажмите **Установить прошивку** и подтвердите. Держите наушники рядом с Mac и оставьте крышку открытой до завершения операции. Этап, скорость и оставшееся время видны и при развёрнутом журнале.
-5. После переподключения нажмите **Сравнить с бэкапом** и выберите сохранённую копию. Приложение заново прочитает NVDM и покажет имена изменённых, добавленных и удалённых активных записей. Сопряжение и повторное подключение сами по себе могут изменить часть записей. Восстановление NVDM из копии в этой версии отсутствует.
-
-В блоке **Статусы** зелёный кружок означает выполненную проверку, красный — отсутствие обязательного условия, жёлтый — предупреждение. Например, у нераспознанного образа кружок остаётся жёлтым и после того, как вы разрешили его установку. Чекбокс находится под именем файла.
+![Главное окно XM4 Controls 1.4.11 на русском в тёмной теме](docs/main-ru-dark-1.4.11.png)
 
 ### Образы прошивки
 
-Оба образа предназначены для **Sony WH-1000XM4** и имеют версию **3.0.1**. Выбирайте по описанию и сверяйте файл по [SHA-256](firmware/3.0.1/SHA256SUMS).
+Все четыре образа предназначены для WH-1000XM4 и отображаются в наушниках как **3.0.1**. Выбирайте по поведению при включении без аудиокабеля. CUSTOM в таблице предполагает, что кнопке назначено управление окружающим звуком.
 
-| Образ | Что меняется | Скачать |
+| Образ | После «Power on» без кабеля | Как включить шумоподавление (ANC) |
 | --- | --- | --- |
-| Оригинальная 3.0.1 | Штатное поведение Sony. Повторная установка с Mac и переподключение проверены. | [Оригинальный BIN](https://raw.githubusercontent.com/SharpRoma/xm4-gui/v0.1.3/firmware/3.0.1/UPG_3.0.1_enc.bin) |
-| Модифицированная 3.0.1 | При включении без аудиокабеля после «Power on» шумоподавление выключено. Кнопка CUSTOM по-прежнему переключает режимы. Владелец подтвердил работу образа на своей паре WH-1000XM4. | [Модифицированный BIN](https://raw.githubusercontent.com/SharpRoma/xm4-gui/v0.1.3/firmware/3.0.1/WH-1000XM4_3.0.1_wireless-start-off_experimental.bin) |
+| Оригинал Sony | Включено шумоподавление | Штатное переключение |
+| Старт с выключенными режимами | ANC и Ambient Sound выключены | Доступно через CUSTOM и Sound Connect |
+| Старт с Ambient Sound | Включён Ambient Sound, слышно окружение | Доступно через CUSTOM и Sound Connect |
+| Без шумоподавления | ANC и Ambient Sound выключены | ANC недоступно. CUSTOM переключает «Выкл.» ↔ Ambient Sound. В Sound Connect кнопка шумоподавления не нажимается |
 
-Имя файла модификации содержит `wireless-start-off_experimental`. Утилита распознаёт официальные файлы Sony по контрольной сумме и для модификации показывает «Неизвестный файл». Восстановление по Bluetooth после неудачной загрузки остаётся непроверенным. Другие оригинальные версии доступны в [архиве MDR_Proxy](https://github.com/lzghzr/MDR_Proxy/tree/master/firmware/2943/MDRID294300).
+Проверки на реальных наушниках для этого форка проводились только на macOS. Владелец проверил все три модификации на своей паре WH-1000XM4 с Mac, включая обе новые версии — со стартом в Ambient Sound и без шумоподавления. [Скачать BIN, посмотреть подробные описания и сверить SHA-256](firmware/3.0.1/README.md)
 
-### Диагностика бэкапа
+### Установка прошивки
 
-Утилита запрашивает по одной странице и сверяет адрес каждого ответа. После четырёх секунд без данных она пишет о паузе в журнал и ждёт на том же соединении до 15 секунд с момента последних данных. При тайм-ауте видны блок, страница, адрес, полученные байты и счётчики Bluetooth-моста macOS. В журнале ошибки выделены красным, предупреждения — жёлтым, успешные этапы — зелёным. В развёрнутом журнале включите **Предупреждения и ошибки**, чтобы видеть только эти события. Кнопки копирования и сохранения выгружают полный журнал сеанса при любом фильтре. В меню **Вид → Тема** можно выбрать системную, светлую или тёмную тему. Выбор сохраняется между запусками.
+1. Распакуйте ZIP, перенесите **XM4 Controls.app** в «Программы» и разрешите доступ к Bluetooth. Сборка для Apple Silicon и Intel имеет локальную подпись и не проходила нотариальную проверку Apple.
+2. Подключите наушники только к этому Mac и нажмите **Найти**. Проверьте модель, версию и заряд. Порог **Мин. заряд** по умолчанию равен 50%. Перед установкой сохраните бэкап NVDM.
+3. Выберите скачанный BIN прошивки или перетащите его в окно. Для экспериментального образа сверьте SHA-256 и включите **Разрешить неизвестные образы**. Нажмите **Установить прошивку** и подтвердите. Держите наушники включёнными и рядом с Mac, оставьте крышку MacBook открытой до завершения операции.
+4. **После перезагрузки при любой перепрошивке синий индикатор мигает. Это нормально.** Дождитесь окончания операции в утилите, затем проверьте подключение к Mac и версию через **Найти**. Цвет сам по себе не подтверждает окончание записи. В проверенном случае переустановка оригинальной 3.0.1 поверх той же версии заняла около 16 минут до переподключения. [Значения сигналов индикатора у Sony](https://helpguide.sony.net/mdr/wh1000xm4/v1/en/contents/TP0002752775.html)
 
-![Развёрнутый журнал в тёмной теме с русскими подписями и примерами сообщений.](docs/log-ru.png)
+### Работа с NVDM
+
+NVDM хранит калибровку, настройки и данные сопряжения конкретных наушников. Перед прошивкой нажмите **Резервная копия калибровки (NVDM)…**. Утилита сохранит 512 КиБ в файл `.bin` и создаст рядом `.sha256`. Храните оба файла у себя — бэкап содержит ключи сопряжения. Загрузчик прошивки принимает образы из раздела выше. Бэкап выбирают в блоке **NVDM**.
+
+| Что нужно сделать | Как это работает |
+| --- | --- |
+| Посмотреть всё, что изменилось | **Сравнить с бэкапом** заново читает весь NVDM и перечисляет изменённые, добавленные и удалённые активные записи. Даже обычное переподключение может изменить записи Bluetooth. В 0.1.4 выберите файл после нажатия кнопки. В 1.4.11 сначала нажмите **Выбрать бэкап** и проверьте имя файла рядом с кнопкой. |
+| Вернуть конкретные настройки (1.4.11, прошивка 3.0.1) | Выберите исходный бэкап этих наушников → **Восстановить выбранные настройки**. Отметьте нужные пункты или нажмите **Выбрать все**, затем **Записать в наушники**. Утилита пропускает совпадения, записывает отличия по одному и перечитывает значения. Запись целого раздела и восстановление заводской калибровки из дампа не поддерживаются. |
+| Проверить результат (1.4.11, прошивка 3.0.1) | Нажмите **Сверить выбранные настройки** с тем же исходным бэкапом. Для каждого отмеченного пункта утилита проверяет и значение через интерфейс управления (MDR), и значение в свежем снимке NVDM. Чтобы проверить сохранение после выключения, перезапустите наушники, подключите только к этому Mac и повторите сверку. |
+
+В список из **16 пунктов** входят голосовые подсказки, две записи назначения CUSTOM, ручной профиль эквалайзера, Custom 1, Custom 2, выбранный пресет, уровень Ambient Sound, текущий режим окружающего звука, DSEE Extreme, сенсорная панель, автопауза при снятии, чувствительность и включение Speak-to-Chat, приоритет качества или стабильности Bluetooth, подключение к двум устройствам. В тесте на WH-1000XM4 девять значений были записаны и перечитаны, семь уже совпадали. При последующей сверке все 16 совпали с исходным бэкапом по MDR и NVDM.
+
+![Выбор настроек для записи из бэкапа в тестовой 1.4.11](docs/settings-ru-dark-1.4.11.png)
+
+### Журнал и диагностика
+
+При чтении NVDM утилита запрашивает по одной странице и сверяет адрес каждого ответа. После 4 секунд без данных она сообщает о паузе и продолжает ждать на том же соединении до 15 секунд с момента получения последних байтов. При тайм-ауте журнал показывает блок, страницу, адрес и счётчики принятых и переданных байтов Bluetooth-моста.
+
+В развёрнутом журнале фильтр **Предупреждения и ошибки** меняет только видимые строки. Копирование и сохранение включают полный журнал и полные Bluetooth-адреса устройств. Язык и тема доступны в меню **Вид**. При первом запуске 1.4.11 выбирает русский интерфейс для русскоязычной системы и английский для остальных, затем запоминает выбор пользователя.
+
+![Развёрнутый журнал в тёмной теме с русскими подписями](docs/log-ru-dark-1.4.11.png)
 
 ## English
 
-XM4 Controls installs firmware over Bluetooth and backs up and compares calibration and settings for the **Sony WH-1000XM4**. Download the [macOS release](https://github.com/SharpRoma/xm4-gui/releases/tag/v0.1.4) and unzip the app into Applications. The bundle contains Apple Silicon and Intel executables, uses an ad-hoc signature and requires Bluetooth access.
+XM4 Controls installs firmware over Bluetooth and backs up and compares calibration and settings for the **Sony WH-1000XM4**. This fork has been tested with hardware on macOS only.
 
-![XM4 Controls 0.1.4 in dark mode. The English interface shows the selected firmware and status checks.](docs/screenshot-en.png)
+[Download XM4 Controls 0.1.4 for macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.4/XM4-Controls-0.1.4-macOS.zip) · [Firmware guide and downloads in English](firmware/3.0.1/README.en.md) · [Working with NVDM](#working-with-nvdm)
 
-Hardware testing for this fork was performed on macOS only. A complete 512 KiB backup, active-record comparison and reinstall of stock 3.0.1 were verified. The headset reconnected after reboot. The owner also reported a successful test of the modified 3.0.1 on one WH-1000XM4 headset.
+**Before every operation, disconnect the headset from Sony | Sound Connect and disconnect the phone and all other devices over Bluetooth. Keep the headset connected only to the computer running XM4 Controls.** This includes backups and read-only checks, even when multipoint is enabled.
 
-The interface starts in Russian. Choose **Вид → Язык → English** in the macOS menu bar to switch to English. The app remembers your choice.
+Public release **0.1.4** supports flashing, backup and NVDM comparison. The screenshots show **test build 1.4.11**, which adds selective settings restore and verification. The device address and backup data shown are examples.
 
-1. Connect the headset to the Mac and click **Find**. The device selector and log show full Bluetooth MAC addresses. Copied and saved logs include all six bytes of each address. The minimum charge for operations defaults to 50% and can be adjusted under **Headphones**.
-2. Use **Back up calibration (NVDM)…** and keep the dump private. It includes pairing keys. **Compare with backup** reads the headset again and lists active records that changed, appeared or disappeared. This release supports NVDM backup and comparison only.
-3. Select a [WH-1000XM4 firmware image](firmware/3.0.1/), check its identity and click **Install firmware**. Keep the headset powered and the Mac awake until the operation finishes. The stage indicator stays visible when the log is expanded.
-4. The log highlights errors in red, warnings in amber and successful steps in green. Expand **Log** and select **Warnings and errors** to filter the display. Copy and save always export the full session. **View → Theme** remembers your choice of System, Light or Dark. The reader requests one page at a time, verifies each address and reports a pause after four seconds. The 15-second idle timeout includes that initial pause. Diagnostics include both sides of the macOS Bluetooth bridge.
-
-![Expanded log in dark mode with English controls and sample messages.](docs/log-en.png)
-
-In the **Status** panel, green means a check passed, red means a requirement is missing, and yellow indicates a warning. An unrecognized image stays yellow even after you allow its installation using the checkbox below the filename.
+![XM4 Controls 1.4.11 main window in English in dark mode](docs/main-en-dark-1.4.11.png)
 
 ### Firmware images
 
-Both downloads are for the **Sony WH-1000XM4** and report version **3.0.1**. Use the [SHA-256 checksums](firmware/3.0.1/SHA256SUMS) to identify each image.
+All four images target the WH-1000XM4 and report version **3.0.1**. Choose by behaviour when powering on with the audio cable unplugged. The CUSTOM examples assume the button is assigned to Ambient Sound Control.
 
-| Image | Behaviour | Download |
+| Image | After “Power on” without a cable | Switching to noise cancelling (ANC) |
 | --- | --- | --- |
-| Stock 3.0.1 | Sony's original behaviour. Reinstallation from macOS and Bluetooth reconnection were verified. | [Stock BIN](https://raw.githubusercontent.com/SharpRoma/xm4-gui/v0.1.3/firmware/3.0.1/UPG_3.0.1_enc.bin) |
-| Modified 3.0.1 | With the audio cable unplugged, noise cancelling starts off after “Power on”. CUSTOM still cycles through modes. The owner reported that the image worked on their WH-1000XM4. | [Modified BIN](https://raw.githubusercontent.com/SharpRoma/xm4-gui/v0.1.3/firmware/3.0.1/WH-1000XM4_3.0.1_wireless-start-off_experimental.bin) |
+| Sony stock | Noise cancelling is on | Standard controls |
+| Start with both modes off | ANC and Ambient Sound are off | Available via CUSTOM and Sound Connect |
+| Start with Ambient Sound | Ambient Sound is on | Available via CUSTOM and Sound Connect |
+| No noise cancelling | ANC and Ambient Sound are off | ANC is unavailable. CUSTOM cycles between Off and Ambient Sound. The noise-cancelling button in Sound Connect cannot be pressed |
 
-The modified filename contains `wireless-start-off_experimental`. The app identifies official Sony files by checksum and displays “Unknown file” for this community build. Bluetooth recovery after a failed boot remains unverified.
+The owner tested all three modifications on one WH-1000XM4 using a Mac, including both new images, **Start with Ambient Sound** and **No noise cancelling**. [Download the BIN files, read the descriptions and check SHA-256](firmware/3.0.1/README.en.md)
+
+### Installing firmware
+
+1. Unzip **XM4 Controls.app**, move it to Applications and grant Bluetooth access. The app includes Apple Silicon and Intel executables, uses an ad-hoc signature and has not been notarized by Apple.
+2. Connect the headset only to this Mac and click **Find**. Check the model, firmware and battery level. **Min. charge** defaults to 50%. Make an NVDM backup before flashing.
+3. Select the firmware BIN or drop it onto the window. For a community image, verify its SHA-256 and enable **Allow unknown images**. Click **Install firmware** and confirm. Keep the headset powered on and near the Mac, and keep the MacBook lid open until the operation finishes.
+4. **After any reflash, the headset flashes blue when it reboots. This is normal.** Wait for the utility to finish, reconnect to the Mac and use **Find** to check the firmware version. The LED colour alone does not confirm completion. In the stock 3.0.1 reinstall test, it took about 16 minutes from the start of the operation to reconnection. [Sony’s indicator guide](https://helpguide.sony.net/mdr/wh1000xm4/v1/en/contents/TP0002752775.html)
+
+### Working with NVDM
+
+NVDM holds this headset’s calibration, settings and Bluetooth pairing data. Before flashing, click **Back up calibration (NVDM)…** to save a 512 KiB `.bin` and a matching `.sha256` file. Keep both private because the backup contains pairing keys. Select backups in the **NVDM** panel. The firmware installer takes a firmware image from the guide above.
+
+| Task | What the app does |
+| --- | --- |
+| See everything that changed | **Compare with backup** reads the whole NVDM again and lists changed, added and removed active records. Bluetooth records can change during an ordinary reconnection. In 0.1.4 the button opens the file picker. In 1.4.11 click **Choose backup** first and check the filename beside the button. |
+| Restore individual settings (1.4.11, firmware 3.0.1) | Choose this headset’s original backup, click **Restore selected settings**, tick individual items or **Select all**, then click **Write to headphones**. The app skips matching values, writes each difference and reads it back. Whole-partition writes and restoration of factory calibration from a dump are unsupported. |
+| Verify the result (1.4.11, firmware 3.0.1) | Use **Check selected settings** with the same original backup. For each selected item the app checks both the value read through the control interface (MDR) and the value in a fresh NVDM snapshot. To check persistence after power-off, restart the headset, reconnect only to this Mac and repeat the check. |
+
+The **16 items** cover voice guidance, two CUSTOM button assignments, manual EQ, Custom 1, Custom 2, the selected EQ preset, Ambient Sound level, current ambient control mode, DSEE Extreme, the touch panel, pause when removed, Speak-to-Chat sensitivity and enablement, Bluetooth sound quality or stability priority, and multipoint. In the hardware test, nine values were written and read back and seven already matched. A subsequent check found that all 16 matched the original backup through both MDR and NVDM.
+
+![Choosing settings to restore in test build 1.4.11](docs/settings-en-dark-1.4.11.png)
+
+### Log and diagnostics
+
+The reader requests one NVDM page at a time and checks each response address. After 4 seconds without data it logs a pause and waits on the same connection for up to 15 seconds from the last received bytes. On timeout the log shows the block, page, address and the macOS Bluetooth bridge’s received and forwarded byte counts.
+
+Expand **Log** and select **Warnings and errors** to filter the display. Copy and save always include the full session and full Bluetooth device addresses. Language and theme are available under **View**. On first launch, 1.4.11 uses Russian on a Russian-language system and English elsewhere. The app remembers your choice.
+
+![Expanded log with English controls in dark mode](docs/log-en-dark-1.4.11.png)
 
 ## Build and test
 
