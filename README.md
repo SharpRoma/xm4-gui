@@ -2,7 +2,7 @@
 
 Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui). [English below](#english).
 
-**[Скачать XM4 Controls 0.1.5 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-0.1.5-macOS.zip)** · [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
+**[Скачать XM4 Controls 1.3.3 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-1.3.3-macOS.zip)** · [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
 
 ![Интерфейс XM4 Controls на русском. Видны версия, заряд, порог для операций и отдельный раздел NVDM.](docs/screenshot-ru.png)
 
@@ -15,6 +15,7 @@
 ## Работа с наушниками
 
 1. Распакуйте ZIP, перенесите **XM4 Controls.app** в «Программы» и разрешите приложению доступ к Bluetooth при первом запросе. У macOS-сборки локальная подпись, она не проходила нотариальную проверку Apple.
+   При первом запуске интерфейс на русском. Переключатель **RU / EN** справа вверху меняет язык сразу и запоминает выбор.
 2. Подключите WH-1000XM4 к Mac и нажмите **Найти**. В списке устройств и журнале отображается полный Bluetooth MAC-адрес. При копировании или сохранении журнала в него попадают все шесть байт адреса. Под версией прошивки и зарядом можно задать минимальный заряд для операций. По умолчанию порог равен 50% и сохраняется между запусками.
 3. В разделе **NVDM** нажмите **Резервная копия калибровки (NVDM)…**. Приложение сохранит файл и контрольную сумму рядом с ним. Храните копию у себя — она содержит в том числе ключи сопряжения.
 4. Для обновления выберите файл прошивки или перетащите его в окно, проверьте результат распознавания, нажмите **Установить прошивку** и подтвердите. Держите наушники рядом с Mac и оставьте крышку открытой до завершения операции. Этап, скорость и оставшееся время видны и при развёрнутом журнале.
@@ -43,6 +44,8 @@ XM4 Controls installs firmware over Bluetooth and backs up and compares calibrat
 
 Hardware testing for this fork was performed on macOS only. A complete 512 KiB backup, active-record comparison and reinstall of stock 3.0.1 were verified. The headset reconnected after reboot. The owner also reported a successful test of the modified 3.0.1 on one WH-1000XM4 headset.
 
+The interface starts in Russian. Select **EN** at the top right to switch to English. The app remembers your choice.
+
 1. Connect the headset to the Mac and click **Find**. The device selector and log show full Bluetooth MAC addresses. Copied and saved logs include all six bytes of each address. The minimum charge for operations defaults to 50% and can be adjusted under **Headphones**.
 2. Use **Back up calibration (NVDM)…** and keep the dump private. It includes pairing keys. **Compare with backup** reads the headset again and lists active records that changed, appeared or disappeared. This release supports NVDM backup and comparison only.
 3. Select a [WH-1000XM4 firmware image](firmware/3.0.1/), check its identity and click **Install firmware**. Keep the headset powered and the Mac awake until the operation finishes. The stage indicator stays visible when the log is expanded.
@@ -58,6 +61,8 @@ Both downloads are for the **Sony WH-1000XM4** and report version **3.0.1**. Use
 | Modified 3.0.1 | With the audio cable unplugged, noise cancelling starts off after “Power on”. CUSTOM still cycles through modes. The owner reported that the image worked on their WH-1000XM4. | [Modified BIN](https://raw.githubusercontent.com/SharpRoma/xm4-gui/v0.1.3/firmware/3.0.1/WH-1000XM4_3.0.1_wireless-start-off_experimental.bin) |
 
 The modified filename contains `wireless-start-off_experimental`. The app identifies official Sony files by checksum and displays “Unknown file” for this community build. Bluetooth recovery after a failed boot remains unverified.
+
+Builds in this release use the sequence **1.3.1, 1.3.2, 1.3.3, …** under the existing GitHub release **v0.1.3**. The first two archives were previously named 0.1.4 and 0.1.5.
 
 ## Build and test
 

@@ -209,3 +209,41 @@ def test_step_stays_visible_when_expanded_log_takes_space(window, qtbot):
         assert not window.progress_panel.isVisible()
     finally:
         window.busy = None
+
+
+def test_language_switch_preserves_active_operation(window, tmp_path, monkeypatch):
+    fw = known_file(tmp_path, monkeypatch, "2.6.0")
+    window.load_firmware(fw)
+    window.busy = "flash"
+    try:
+        window._on_progress(Progress("program", 50, 100, 2700))
+        log = window._log_text()
+        window.language_picker.setCurrentText("RU")
+        assert window.refresh_btn.text() == "Найти"
+        assert "#образы-прошивки" in window.firmware_link.text()
+        assert "Официальная" in window.identity_label.text()
+        assert "Шаг 3/6" in window.stage_label.text()
+        assert window.progress_bar.value() == 500
+        assert window._log_text() == log
+        assert window.fw_path == fw and window.busy == "flash"
+        window.language_picker.setCurrentText("EN")
+        assert window.refresh_btn.text() == "Find"
+        assert "#firmware-images" in window.firmware_link.text()
+        assert "Step 3/6" in window.stage_label.text()
+    finally:
+        window.busy = None
+
+
+def test_language_defaults_to_russian_and_remembers_english(window, qtbot, monkeypatch):
+    monkeypatch.delenv("XM4GUI_LANG", raising=False)
+    first = main_window.MainWindow()
+    qtbot.addWidget(first)
+    qtbot.waitUntil(lambda: first.busy is None)
+    assert first.language_picker.currentText() == "RU"
+    assert first.refresh_btn.text() == "Найти"
+    first.language_picker.setCurrentText("EN")
+    second = main_window.MainWindow()
+    qtbot.addWidget(second)
+    qtbot.waitUntil(lambda: second.busy is None)
+    assert second.language_picker.currentText() == "EN"
+    assert second.refresh_btn.text() == "Find"

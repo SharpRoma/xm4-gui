@@ -1,13 +1,14 @@
-"""UI text in Russian and English, picked from the system locale (XM4GUI_LANG overrides)."""
+"""Russian and English interface strings."""
 
 from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QLocale
+from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
 
 EN = {
-    "app_title": "XM4 Controls 0.1.5",
+    "app_title": "XM4 Controls 1.3.3",
+    "language": "Interface language",
     "compare": "Compare with backup",
     "compare_select": "Select a reference NVDM backup",
     "compare_result": "NVDM comparison",
@@ -86,7 +87,8 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 0.1.5",
+    "app_title": "XM4 Controls 1.3.3",
+    "language": "Язык интерфейса",
     "compare": "Сравнить с бэкапом",
     "compare_select": "Выберите исходный бэкап NVDM",
     "compare_result": "Сравнение NVDM",
@@ -167,14 +169,27 @@ RU = {
 assert EN.keys() == RU.keys()
 
 
-def _pick() -> dict:
-    lang = os.environ.get("XM4GUI_LANG")
-    if lang:
-        return RU if lang.lower().startswith("ru") else EN
-    return RU if QLocale.system().language() == QLocale.Language.Russian else EN
+_TABLE = RU
+_qt_translator = None
 
 
-_TABLE = _pick()
+def set_language(preference: str | None) -> str:
+    global _TABLE, _qt_translator
+    code = preference or os.environ.get("XM4GUI_LANG", "ru")
+    code = "en" if code.lower().startswith("en") else "ru"
+    _TABLE = EN if code == "en" else RU
+
+    app = QCoreApplication.instance()
+    if _qt_translator is not None:
+        app.removeTranslator(_qt_translator)
+        _qt_translator = None
+    if code == "ru":
+        translator = QTranslator()
+        directory = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        if translator.load("qtbase_ru", directory):
+            app.installTranslator(translator)
+            _qt_translator = translator
+    return code
 
 
 def t(key: str, **kwargs: object) -> str:

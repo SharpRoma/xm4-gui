@@ -22,7 +22,7 @@ from ..engine.compare import Comparison, compare_backup
 from ..engine.events import Progress, Reporter
 from ..engine.flash import FlashResult, flash_firmware
 from ..engine.keepawake import KeepAwake
-from .strings import format_duration, t
+from .strings import format_duration, set_language, t
 from .workers import Worker
 
 DEFAULT_MIN_BATTERY = 50
@@ -34,6 +34,12 @@ EXPECTED_KB_PER_S = 2.7
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        self.settings = QSettings("xm4gui", "XM4 Firmware Tool")
+        self.language = set_language(self.settings.value("language"))
+        self.text_bindings: list[tuple[Callable[[str], None], str, str]] = []
+        self.message_key = ""
+        self.message_args = {}
+        self.last_progress: Optional[Progress] = None
         self.setWindowTitle(t("app_title"))
         self.setAcceptDrops(True)
         self.setMinimumWidth(560)
@@ -47,7 +53,6 @@ class MainWindow(QMainWindow):
         self.worker: Optional[Worker] = None
         self.busy: Optional[str] = None
         self.log_lines: list[str] = []
-        self.settings = QSettings("xm4gui", "XM4 Firmware Tool")
         self.expanded_height: Optional[int] = None
         self.expanded_sizes: list[int] = []
 
@@ -83,35 +88,64 @@ class MainWindow(QMainWindow):
 
     # ---------- layout ----------
 
+    def _bind_text(self, setter: Callable[[str], None], key: str, suffix: str = "") -> None:
+        self.text_bindings.append((setter, key, suffix))
+        setter(t(key) + suffix)
+
+    def _change_language(self, code: str) -> None:
+        self.language = set_language(code.lower())
+        self.settings.setValue("language", self.language)
+        for setter, key, suffix in self.text_bindings:
+            setter(t(key) + suffix)
+        self._show_firmware()
+        self._show_status()
+        self._update_firmware_link()
+        self._headset_message(self.message_key, **self.message_args)
+        self._update_controls()
+        if self.last_progress is not None:
+            self._on_progress(self.last_progress)
+
+    def _update_firmware_link(self) -> None:
+        self.firmware_link.setText(f'<a href="{t("where_fw_url")}">{t("where_fw")}</a>')
+
     def _build_headset_box(self) -> QGroupBox:
-        box = QGroupBox(t("headset"))
+        box = QGroupBox()
+        self._bind_text(box.setTitle, "headset")
         lay = QVBoxLayout(box)
         row = QHBoxLayout()
         self.device_combo = QComboBox()
         self.device_combo.currentIndexChanged.connect(self._on_device_selected)
-        self.refresh_btn = QPushButton(t("refresh"))
+        self.refresh_btn = QPushButton()
+        self._bind_text(self.refresh_btn.setText, "refresh")
         self.refresh_btn.clicked.connect(self.refresh)
         row.addWidget(self.device_combo, 1)
         row.addWidget(self.refresh_btn)
+        self.language_picker = QComboBox()
+        self.language_picker.addItems(["RU", "EN"])
+        self.language_picker.setCurrentText(self.language.upper())
+        self._bind_text(self.language_picker.setAccessibleName, "language")
+        self._bind_text(self.language_picker.setToolTip, "language")
+        self.language_picker.currentTextChanged.connect(self._change_language)
+        row.addWidget(self.language_picker)
         lay.addLayout(row)
 
         self.fw_label = QLabel(t("unknown"))
         self.battery_label = QLabel(t("unknown"))
-        threshold_label = QLabel(t("battery_threshold") + ":")
         self.threshold = QSpinBox()
         self.threshold.setRange(0, 100)
         self.threshold.setSuffix("%")
-        threshold_label.setBuddy(self.threshold)
-        self.threshold.setAccessibleName(t("battery_threshold"))
+        self._bind_text(self.threshold.setAccessibleName, "battery_threshold")
         try:
             threshold = int(self.settings.value("batteryThreshold", DEFAULT_MIN_BATTERY))
         except (ValueError, TypeError):
             threshold = DEFAULT_MIN_BATTERY
         self.threshold.setValue(threshold if 0 <= threshold <= 100 else DEFAULT_MIN_BATTERY)
         self.threshold.valueChanged.connect(self._set_threshold)
-        for caption, field in ((QLabel(t("firmware") + ":"), self.fw_label),
-                               (QLabel(t("battery") + ":"), self.battery_label),
-                               (threshold_label, self.threshold)):
+        for key, field in (("firmware", self.fw_label), ("battery", self.battery_label),
+                           ("battery_threshold", self.threshold)):
+            caption = QLabel()
+            caption.setBuddy(field)
+            self._bind_text(caption.setText, key, ":")
             line = QHBoxLayout()
             line.addWidget(caption)
             line.addWidget(field)
@@ -128,10 +162,12 @@ class MainWindow(QMainWindow):
     def _build_nvdm_box(self) -> QGroupBox:
         box = QGroupBox("NVDM")
 
-        self.backup_btn = QPushButton(t("backup"))
-        self.backup_btn.setToolTip(t("backup_tip"))
+        self.backup_btn = QPushButton()
+        self._bind_text(self.backup_btn.setText, "backup")
+        self._bind_text(self.backup_btn.setToolTip, "backup_tip")
         self.backup_btn.clicked.connect(self._start_backup)
-        self.compare_btn = QPushButton(t("compare"))
+        self.compare_btn = QPushButton()
+        self._bind_text(self.compare_btn.setText, "compare")
         self.compare_btn.clicked.connect(self._start_compare)
         actions = QHBoxLayout(box)
         actions.addWidget(self.backup_btn)
@@ -139,21 +175,25 @@ class MainWindow(QMainWindow):
         return box
 
     def _build_update_box(self) -> QGroupBox:
-        box = QGroupBox(t("update"))
+        box = QGroupBox()
+        self._bind_text(box.setTitle, "update")
         lay = QVBoxLayout(box)
 
         row = QHBoxLayout()
-        self.choose_btn = QPushButton(t("choose_fw"))
+        self.choose_btn = QPushButton()
+        self._bind_text(self.choose_btn.setText, "choose_fw")
         self.choose_btn.clicked.connect(self._choose_firmware)
         row.addWidget(self.choose_btn)
-        hint = QLabel(t("drop_hint"))
+        hint = QLabel()
+        self._bind_text(hint.setText, "drop_hint")
         hint.setStyleSheet("color: palette(placeholder-text);")
         row.addWidget(hint, 1)
         lay.addLayout(row)
 
-        where = QLabel(f'<a href="{t("where_fw_url")}">{t("where_fw")}</a>')
-        where.setOpenExternalLinks(True)
-        lay.addWidget(where)
+        self.firmware_link = QLabel()
+        self._update_firmware_link()
+        self.firmware_link.setOpenExternalLinks(True)
+        lay.addWidget(self.firmware_link)
 
         self.file_label = QLabel(t("fw_none"))
         self.file_label.setWordWrap(True)
@@ -170,16 +210,19 @@ class MainWindow(QMainWindow):
             self.checks[key] = label
             lay.addWidget(label)
 
-        self.allow_unknown = QCheckBox(t("allow_unknown"))
+        self.allow_unknown = QCheckBox()
+        self._bind_text(self.allow_unknown.setText, "allow_unknown")
         self.allow_unknown.setStyleSheet("color: #c0392b;")
         self.allow_unknown.clicked.connect(self._on_allow_unknown)
         lay.addWidget(self.allow_unknown)
 
         row = QHBoxLayout()
-        self.flash_btn = QPushButton(t("flash"))
+        self.flash_btn = QPushButton()
+        self._bind_text(self.flash_btn.setText, "flash")
         self.flash_btn.setDefault(True)
         self.flash_btn.clicked.connect(self._start_flash)
-        self.cancel_btn = QPushButton(t("cancel"))
+        self.cancel_btn = QPushButton()
+        self._bind_text(self.cancel_btn.setText, "cancel")
         self.cancel_btn.clicked.connect(self._cancel)
         row.addWidget(self.flash_btn, 1)
         row.addWidget(self.cancel_btn)
@@ -208,16 +251,18 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
         self.log_toggle = QToolButton()
-        self.log_toggle.setText(t("log"))
+        self._bind_text(self.log_toggle.setText, "log")
         self.log_toggle.setCheckable(True)
         self.log_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.log_toggle.setArrowType(Qt.ArrowType.RightArrow)
         self.log_toggle.toggled.connect(self._toggle_log)
-        save = QPushButton(t("save_log"))
+        save = QPushButton()
+        self._bind_text(save.setText, "save_log")
         save.clicked.connect(self._save_log)
         row.addWidget(self.log_toggle)
         row.addStretch(1)
-        self.copy_btn = QPushButton(t("copy_log"))
+        self.copy_btn = QPushButton()
+        self._bind_text(self.copy_btn.setText, "copy_log")
         self.copy_btn.clicked.connect(self._copy_log)
         self.copy_btn.setVisible(False)
         row.addWidget(self.copy_btn)
@@ -328,7 +373,7 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         if self.busy:
             return
-        self._headset_message(t("searching"))
+        self._headset_message("searching")
         self.status = None
         self._show_status()
         previous = self.mac
@@ -363,20 +408,22 @@ class MainWindow(QMainWindow):
         self.status = status
         self._show_status()
         if not devices:
-            self._headset_message(t("no_devices"))
+            self._headset_message("no_devices")
         elif error:
-            self._headset_message(t("status_failed", error=error))
+            self._headset_message("status_failed", error=error)
         elif target is None:
-            self._headset_message(t("not_xm4"))
+            self._headset_message("not_xm4")
         else:
             self._headset_message("")
 
-    def _headset_message(self, text: str) -> None:
+    def _headset_message(self, key: str, **kwargs: object) -> None:
+        self.message_key, self.message_args = key, kwargs
+        text = t(key, **kwargs) if key else ""
         self.headset_msg.setText(text)
         self.headset_msg.setVisible(bool(text))
 
     def _on_status_failed(self, error: str) -> None:
-        self._headset_message(t("status_failed", error=error))
+        self._headset_message("status_failed", error=error)
 
     def _on_device_selected(self, _index: int) -> None:
         mac = self.mac
@@ -487,15 +534,21 @@ class MainWindow(QMainWindow):
         self.fw_bytes = data
         self.fw_known = identify_firmware(data)
         self.file_label.setText(f"{path.name}  ({len(data):,} B)")
+        self._show_firmware()
+        self.append_log(f"Selected {path} ({len(data):,} bytes): "
+                        f"{'official ' + self.fw_known.version if self.fw_known else 'unknown image'}")
+        self._update_controls()
+
+    def _show_firmware(self) -> None:
+        if self.fw_path is None:
+            self.file_label.setText(t("fw_none"))
+            return
         if self.fw_known:
             self.identity_label.setText(t("fw_known", model=self.fw_known.model, version=self.fw_known.version))
             self.identity_label.setStyleSheet("color: #27ae60;")
         else:
             self.identity_label.setText(t("fw_unknown"))
             self.identity_label.setStyleSheet("color: #c0392b;")
-        self.append_log(f"Selected {path} ({len(data):,} bytes): "
-                        f"{'official ' + self.fw_known.version if self.fw_known else 'unknown image'}")
-        self._update_controls()
 
     def _on_allow_unknown(self, checked: bool) -> None:
         if checked:
@@ -574,6 +627,7 @@ class MainWindow(QMainWindow):
     # ---------- progress ----------
 
     def _reset_progress(self) -> None:
+        self.last_progress = None
         self.stage_label.setText("")
         self.progress_panel.hide()
         self.eta_label.setText("")
@@ -583,6 +637,7 @@ class MainWindow(QMainWindow):
     def _on_progress(self, p: Progress) -> None:
         if self.busy not in ("flash", "backup", "compare"):
             return
+        self.last_progress = p
         if self.busy == "flash" and p.stage in FLASH_STAGES:
             n = FLASH_STAGES.index(p.stage) + 1
             self.stage_label.setText(t("step", n=n, total=len(FLASH_STAGES), name=t(f"stage_{p.stage}")))
