@@ -150,6 +150,20 @@ def test_battery_threshold_rechecks_operations_and_persists(window, tmp_path, qt
     window.busy = None
 
 
+def test_opening_height_fits_viewport_and_respects_screen_limit(window, qtbot, monkeypatch):
+    scroll = window.controls_scroll
+    # Reserve space inside the scroll area like a platform style with larger insets.
+    scroll.setViewportMargins(0, 0, 0, 18)
+    window.show()
+    qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() == 0)
+    window._headset_message("searching")
+    qtbot.waitUntil(lambda: scroll.verticalScrollBar().maximum() == 0)
+    limit = window.height() - 70
+    monkeypatch.setattr(window, "_screen_height", lambda: limit)
+    window._fit_collapsed()
+    qtbot.waitUntil(lambda: window.height() == limit and scroll.verticalScrollBar().maximum() > 0)
+
+
 def test_log_drawer_fits_and_copies_full_session(window, qtbot):
     from PySide6.QtWidgets import QApplication
 

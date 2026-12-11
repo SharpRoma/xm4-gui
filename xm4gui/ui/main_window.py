@@ -134,13 +134,13 @@ class MainWindow(QMainWindow):
         controls.addWidget(self._build_nvdm_box())
         controls.addWidget(self._build_update_box())
         controls.addWidget(self._build_status_box())
-        scroll = QScrollArea()
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(self.controls_panel)
+        self.controls_scroll = QScrollArea()
+        self.controls_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.controls_scroll.setWidgetResizable(True)
+        self.controls_scroll.setWidget(self.controls_panel)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
-        self.splitter.addWidget(scroll)
+        self.splitter.addWidget(self.controls_scroll)
         self.splitter.addWidget(self._build_log_box())
         root.addWidget(self.splitter, 1)
         self.progress_panel = self._build_progress_panel()
@@ -148,6 +148,7 @@ class MainWindow(QMainWindow):
         self._reset_progress()
         self.setCentralWidget(central)
         QApplication.instance().paletteChanged.connect(self._refresh_theme, Qt.ConnectionType.QueuedConnection)
+        self.controls_scroll.viewport().installEventFilter(self)
         self.controls_panel.installEventFilter(self)
         central.installEventFilter(self)
         self.resize(680, self._compact_height())
@@ -843,13 +844,19 @@ class MainWindow(QMainWindow):
     # ---------- log ----------
 
     def _screen_height(self) -> int:
-        return self.screen().availableGeometry().height() - 40
+        frame_height = self.frameGeometry().height() - self.geometry().height()
+        return self.screen().availableGeometry().height() - max(0, frame_height)
 
     def _compact_height(self) -> int:
         margins = self.centralWidget().layout().contentsMargins()
-        width = max(self.controls_panel.width(), self.minimumWidth())
+        width = self.controls_scroll.maximumViewportSize().width() if self.isVisible() else self.minimumWidth()
         panel_layout = self.controls_panel.layout()
-        controls_height = max(panel_layout.sizeHint().height(), panel_layout.totalHeightForWidth(width))
+        controls_height = max(panel_layout.minimumSize().height(), panel_layout.totalHeightForWidth(width))
+        if self.isVisible():
+            # The native style adds spacing around layout items. Measure the actual
+            # space outside the viewport once Qt has laid out the window.
+            overhead = self.height() - self.controls_scroll.viewport().height()
+            return min(self._screen_height(), controls_height + overhead)
         progress_height = 0 if self.progress_panel.isHidden() else (
             self.progress_panel.sizeHint().height() + self.centralWidget().layout().spacing()
         )
@@ -864,7 +871,8 @@ class MainWindow(QMainWindow):
             self.resize(self.width(), height)
 
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.Type.LayoutRequest and obj in (self.controls_panel, self.centralWidget()):
+        if (event.type() == QEvent.Type.LayoutRequest and obj in (self.controls_panel, self.centralWidget())
+                or event.type() == QEvent.Type.Resize and obj is self.controls_scroll.viewport()):
             QTimer.singleShot(0, self._fit_collapsed)
         return super().eventFilter(obj, event)
 
