@@ -335,7 +335,9 @@ def test_status_columns_and_firmware_filename_wrap(window, qtbot, tmp_path):
         link = window.firmware_link.geometry()
         assert not window.firmware_link.wordWrap()
         assert link.width() >= window.firmware_link.sizeHint().width()
-        assert window.controls_scroll.horizontalScrollBar().maximum() == 0
+        scroll = window.controls_scroll
+        qtbot.waitUntil(lambda: scroll.horizontalScrollBar().maximum() == 0)
+        assert window.width() <= window.screen().availableGeometry().width()
         assert window.choose_btn.geometry().right() < label.x()
         assert label.geometry().contains(label.x(), window.choose_btn.geometry().center().y())
         assert window.allow_unknown.geometry().right() < link.left()

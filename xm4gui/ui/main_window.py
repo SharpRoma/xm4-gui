@@ -1051,6 +1051,11 @@ class MainWindow(QMainWindow):
                    + self.splitter.handleWidth() + margins.top() + margins.bottom())
 
     def _fit_collapsed(self) -> None:
+        # Windows fonts and translated buttons can need more space than the 560 px baseline.
+        margins = self.centralWidget().layout().contentsMargins()
+        needed = (self.controls_panel.minimumSizeHint().width() + margins.left() + margins.right()
+                  + self.controls_scroll.verticalScrollBar().sizeHint().width() + 2 * self.controls_scroll.frameWidth())
+        self.setMinimumWidth(min(self.screen().availableGeometry().width(), max(560, needed)))
         if not self.log_toggle.isChecked() and not self.isMaximized() and not self.isFullScreen():
             height = self._compact_height()
             self.setMaximumHeight(height)
