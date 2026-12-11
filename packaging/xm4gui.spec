@@ -31,11 +31,11 @@ coll = COLLECT(exe, a.binaries, a.datas, name="xm4gui")
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="XM4 Firmware Tool.app",
+        name="XM4 Controls.app",
         icon=icon,
-        bundle_identifier="io.github.lonelyversemaker.xm4gui",
+        bundle_identifier="local.xm4gui.controls",
         info_plist={
-            "CFBundleShortVersionString": "0.1.1",
+            "CFBundleShortVersionString": "0.1.3",
             "NSBluetoothAlwaysUsageDescription": "XM4 Firmware Tool talks to your Sony WH-1000XM4 over Bluetooth to read its status, back up its calibration and install firmware.",
             "NSHighResolutionCapable": True,
         },

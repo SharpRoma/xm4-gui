@@ -19,7 +19,10 @@ def status(battery=80, firmware="2.5.0"):
 
 
 @pytest.fixture
-def window(qtbot, monkeypatch):
+def window(qtbot, monkeypatch, tmp_path):
+    from PySide6.QtCore import QSettings
+    monkeypatch.setattr(main_window, "QSettings",
+                        lambda *_: QSettings(str(tmp_path / "prefs.ini"), QSettings.Format.IniFormat))
     monkeypatch.setattr(device, "list_devices", lambda: [(MAC, "WH-1000XM4")])
     monkeypatch.setattr(device, "read_status", lambda mac: status())
     w = main_window.MainWindow()
@@ -102,3 +105,97 @@ def test_worker_reports_failure(qtbot):
         worker.start()
     worker.wait()
     assert "division" in blocker.args[0]
+
+
+def test_compare_button_reads_and_displays_active_changes(window, qtbot, tmp_path, monkeypatch):
+    from xm4_optimizer.nvdm.parser import serialize_nvdm_partition
+    from xm4gui.engine import compare
+    from PySide6.QtWidgets import QDialog, QPlainTextEdit
+
+    reference = tmp_path / "before.bin"
+    reference.write_bytes(serialize_nvdm_partition([("config", "setting", b"old")]).ljust(compare.TOTAL_SIZE, b"\xff"))
+    current = serialize_nvdm_partition([("config", "setting", b"data-to-keep-private")]).ljust(compare.TOTAL_SIZE, b"\xff")
+    monkeypatch.setattr(main_window.QFileDialog, "getOpenFileName", lambda *args: (str(reference), ""))
+    def live_read(mac, report):
+        assert mac == MAC
+        report.progress(Progress("backup", 1, 128))
+        return current
+    monkeypatch.setattr(compare, "read_nvdm", live_read)
+    window.compare_btn.click()
+    assert window.busy == "compare" and not window.flash_btn.isEnabled()
+    qtbot.waitUntil(lambda: window.busy is None, timeout=5000)
+    dialog = window.findChild(QDialog)
+    assert dialog.isVisible()
+    assert "config/setting" in dialog.findChild(QPlainTextEdit).toPlainText()
+    assert any("Changed: 1" in line for line in window.log_lines)
+    assert not any("data-to-keep-private" in line for line in window.log_lines)
+    assert not window.backup_done
+    dialog.accept()
+
+def test_battery_threshold_rechecks_operations_and_persists(window, tmp_path, qtbot, monkeypatch):
+    assert window.threshold.value() == 50
+    window.status = status(battery=42)
+    window.load_firmware(known_file(tmp_path, monkeypatch, "2.6.0"))
+    for value, enabled in ((43, False), (42, True), (0, True), (100, False)):
+        window.threshold.setValue(value)
+        assert [button.isEnabled() for button in (window.flash_btn, window.backup_btn, window.compare_btn)] == [enabled]*3
+        assert window.refresh_btn.isEnabled()
+    other = main_window.MainWindow()
+    qtbot.addWidget(other)
+    qtbot.waitUntil(lambda: other.busy is None)
+    assert other.threshold.value() == 100
+    window.busy = "backup"
+    window._update_controls()
+    assert not window.threshold.isEnabled()
+    window.busy = None
+
+
+def test_log_drawer_fits_and_copies_full_session(window, qtbot):
+    from PySide6.QtWidgets import QApplication
+
+    window.show()
+    qtbot.wait(30)
+    compact = window.height()
+    assert not window.copy_btn.isVisible()
+    window.resize(window.width(), compact + 180)
+    qtbot.wait(30)
+    assert window.height() == compact
+    window.log_toggle.click()
+    qtbot.wait(30)
+    assert window.copy_btn.isVisible()
+    assert window.log_view.height() >= 180
+    assert window.height() > compact
+    window.log_view.setMaximumBlockCount(2)
+    window.append_log("first\nsecond\nlast " + MAC)
+    window.copy_btn.click()
+    text = QApplication.clipboard().text()
+    assert "first" in text and "first" not in window.log_view.toPlainText()
+    assert MAC not in text and "XX:XX:XX" in text
+    window.log_toggle.click()
+    qtbot.wait(30)
+    assert not window.copy_btn.isVisible()
+    assert abs(window.height() - compact) <= 5
+    assert window.splitter.widget(1).height() <= window.log_toggle.height() + 15
+
+
+def test_step_stays_visible_when_expanded_log_takes_space(window, qtbot):
+    from PySide6.QtWidgets import QScrollArea
+
+    window.show()
+    window.log_toggle.click()
+    window.busy = "flash"
+    try:
+        window._on_progress(Progress("program", 50, 100, 2700))
+        window.splitter.setSizes([1, 600])
+        scroll = window.findChild(QScrollArea)
+        scroll.verticalScrollBar().setValue(scroll.verticalScrollBar().maximum())
+        for widget in (window.stage_label, window.progress_bar, window.eta_label):
+            qtbot.waitUntil(lambda: widget.visibleRegion().contains(widget.rect()))
+        assert "Step 3/6" in window.stage_label.text()
+        assert window.log_view.isVisible()
+        window.log_toggle.click()
+        qtbot.waitUntil(lambda: window.stage_label.visibleRegion().contains(window.stage_label.rect()))
+        window._reset_progress()
+        assert not window.progress_panel.isVisible()
+    finally:
+        window.busy = None

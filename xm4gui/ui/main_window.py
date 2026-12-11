@@ -6,11 +6,11 @@ import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QSettings, QTimer, Qt
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-    QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QToolButton,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
+    QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QToolButton, QFrame,
     QVBoxLayout, QWidget,
 )
 
@@ -18,13 +18,14 @@ from xm4_optimizer.firmware import KnownFirmware, identify_firmware
 
 from ..engine import device
 from ..engine.backup import backup_nvdm
+from ..engine.compare import Comparison, compare_backup
 from ..engine.events import Progress, Reporter, mask_mac
 from ..engine.flash import FlashResult, flash_firmware
 from ..engine.keepawake import KeepAwake
 from .strings import format_duration, t
 from .workers import Worker
 
-MIN_BATTERY = 50
+DEFAULT_MIN_BATTERY = 50
 FLASH_STAGES = ["connect", "erase", "program", "verify", "commit", "reconnect"]
 # Throughput measured on a real headset (~2.7 KB/s), used for the time estimate in the dialog.
 EXPECTED_KB_PER_S = 2.7
@@ -50,13 +51,36 @@ class MainWindow(QMainWindow):
         self.worker: Optional[Worker] = None
         self.busy: Optional[str] = None
         self.log_lines: list[str] = []
+        self.settings = QSettings("xm4gui", "XM4 Firmware Tool")
+        self.expanded_height: Optional[int] = None
+        self.expanded_sizes: list[int] = []
 
         central = QWidget()
         root = QVBoxLayout(central)
-        root.addWidget(self._build_headset_box())
-        root.addWidget(self._build_update_box())
-        root.addWidget(self._build_log_box(), 1)
+        self.controls_panel = QWidget()
+        controls = QVBoxLayout(self.controls_panel)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.setAlignment(Qt.AlignmentFlag.AlignTop)
+        controls.addWidget(self._build_headset_box())
+        controls.addWidget(self._build_nvdm_box())
+        controls.addWidget(self._build_update_box())
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.controls_panel)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.addWidget(scroll)
+        self.splitter.addWidget(self._build_log_box())
+        root.addWidget(self.splitter, 1)
+        self.progress_panel = self._build_progress_panel()
+        root.addWidget(self.progress_panel)
+        self._reset_progress()
         self.setCentralWidget(central)
+        self.controls_panel.installEventFilter(self)
+        central.installEventFilter(self)
+        self.resize(680, self._compact_height())
+        self._fit_collapsed()
 
         self._update_controls()
         self.refresh()
@@ -75,12 +99,28 @@ class MainWindow(QMainWindow):
         row.addWidget(self.refresh_btn)
         lay.addLayout(row)
 
-        form = QFormLayout()
         self.fw_label = QLabel(t("unknown"))
         self.battery_label = QLabel(t("unknown"))
-        form.addRow(t("firmware") + ":", self.fw_label)
-        form.addRow(t("battery") + ":", self.battery_label)
-        lay.addLayout(form)
+        threshold_label = QLabel(t("battery_threshold") + ":")
+        self.threshold = QSpinBox()
+        self.threshold.setRange(0, 100)
+        self.threshold.setSuffix("%")
+        threshold_label.setBuddy(self.threshold)
+        self.threshold.setAccessibleName(t("battery_threshold"))
+        try:
+            threshold = int(self.settings.value("batteryThreshold", DEFAULT_MIN_BATTERY))
+        except (ValueError, TypeError):
+            threshold = DEFAULT_MIN_BATTERY
+        self.threshold.setValue(threshold if 0 <= threshold <= 100 else DEFAULT_MIN_BATTERY)
+        self.threshold.valueChanged.connect(self._set_threshold)
+        for caption, field in ((QLabel(t("firmware") + ":"), self.fw_label),
+                               (QLabel(t("battery") + ":"), self.battery_label),
+                               (threshold_label, self.threshold)):
+            line = QHBoxLayout()
+            line.addWidget(caption)
+            line.addWidget(field)
+            line.addStretch()
+            lay.addLayout(line)
 
         self.headset_msg = QLabel()
         self.headset_msg.setWordWrap(True)
@@ -89,14 +129,22 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.headset_msg)
         return box
 
-    def _build_update_box(self) -> QGroupBox:
-        box = QGroupBox(t("update"))
-        lay = QVBoxLayout(box)
+    def _build_nvdm_box(self) -> QGroupBox:
+        box = QGroupBox("NVDM")
 
         self.backup_btn = QPushButton(t("backup"))
         self.backup_btn.setToolTip(t("backup_tip"))
         self.backup_btn.clicked.connect(self._start_backup)
-        lay.addWidget(self.backup_btn)
+        self.compare_btn = QPushButton(t("compare"))
+        self.compare_btn.clicked.connect(self._start_compare)
+        actions = QHBoxLayout(box)
+        actions.addWidget(self.backup_btn)
+        actions.addWidget(self.compare_btn)
+        return box
+
+    def _build_update_box(self) -> QGroupBox:
+        box = QGroupBox(t("update"))
+        lay = QVBoxLayout(box)
 
         row = QHBoxLayout()
         self.choose_btn = QPushButton(t("choose_fw"))
@@ -141,6 +189,12 @@ class MainWindow(QMainWindow):
         row.addWidget(self.cancel_btn)
         lay.addLayout(row)
 
+        return box
+
+    def _build_progress_panel(self) -> QWidget:
+        panel = QWidget()
+        lay = QVBoxLayout(panel)
+        lay.setContentsMargins(0, 0, 0, 0)
         self.stage_label = QLabel()
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 1000)
@@ -150,8 +204,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.stage_label)
         lay.addWidget(self.progress_bar)
         lay.addWidget(self.eta_label)
-        self._reset_progress()
-        return box
+        return panel
 
     def _build_log_box(self) -> QWidget:
         wrap = QWidget()
@@ -168,6 +221,10 @@ class MainWindow(QMainWindow):
         save.clicked.connect(self._save_log)
         row.addWidget(self.log_toggle)
         row.addStretch(1)
+        self.copy_btn = QPushButton(t("copy_log"))
+        self.copy_btn.clicked.connect(self._copy_log)
+        self.copy_btn.setVisible(False)
+        row.addWidget(self.copy_btn)
         row.addWidget(save)
         lay.addLayout(row)
         self.log_view = QPlainTextEdit()
@@ -176,6 +233,7 @@ class MainWindow(QMainWindow):
         self.log_view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.log_view.setVisible(False)
         lay.addWidget(self.log_view, 1)
+        wrap.setMaximumHeight(wrap.sizeHint().height())
         return wrap
 
     # ---------- state ----------
@@ -185,11 +243,18 @@ class MainWindow(QMainWindow):
         idx = self.device_combo.currentIndex()
         return self.devices[idx][0] if 0 <= idx < len(self.devices) else None
 
+    def _set_threshold(self, value: int) -> None:
+        self.settings.setValue("batteryThreshold", value)
+        self._update_controls()
+
+    def _battery_ready(self) -> bool:
+        return self.status is not None and self.status.battery >= self.threshold.value()
+
     def _flash_blockers(self) -> list[str]:
         problems = []
         if self.status is None:
             problems.append("check_connected")
-        elif self.status.battery < MIN_BATTERY:
+        elif not self._battery_ready():
             problems.append("check_battery")
         if self.fw_bytes is None or (self.fw_known is None and not self.allow_unknown.isChecked()):
             problems.append("check_file")
@@ -200,16 +265,18 @@ class MainWindow(QMainWindow):
         connected = self.status is not None
         self.refresh_btn.setEnabled(idle)
         self.device_combo.setEnabled(idle)
-        self.backup_btn.setEnabled(idle and connected)
+        self.threshold.setEnabled(idle)
+        self.backup_btn.setEnabled(idle and self._battery_ready())
+        self.compare_btn.setEnabled(idle and self._battery_ready())
         self.choose_btn.setEnabled(idle)
         self.allow_unknown.setEnabled(idle)
         self.flash_btn.setEnabled(idle and not self._flash_blockers())
-        self.cancel_btn.setVisible(self.busy in ("flash", "backup"))
+        self.cancel_btn.setVisible(self.busy in ("flash", "backup", "compare"))
 
         same_version = connected and self.fw_known is not None and self.fw_known.version == self.status.firmware
         marks = {
             "check_connected": (connected, True),
-            "check_battery": (connected and self.status.battery >= MIN_BATTERY, True),
+            "check_battery": (self._battery_ready(), True),
             "check_file": (self.fw_bytes is not None and (self.fw_known is not None or self.allow_unknown.isChecked()), True),
             "check_version": (not same_version, False),
             "check_backup": (self.backup_done, False),
@@ -217,7 +284,7 @@ class MainWindow(QMainWindow):
         for key, (ok, required) in marks.items():
             sign = "✓" if ok else ("✗" if required else "!")
             color = "#27ae60" if ok else ("#c0392b" if required else "#d68910")
-            text = t(key, min=MIN_BATTERY) if key == "check_battery" else t(key)
+            text = t(key, min=self.threshold.value()) if key == "check_battery" else t(key)
             if key == "check_version" and same_version:
                 text = t("check_same_version")
             self.checks[key].setText(f'<span style="color:{color}">{sign}</span> {text}')
@@ -331,7 +398,7 @@ class MainWindow(QMainWindow):
 
     def _start_backup(self) -> None:
         mac = self.mac
-        if mac is None or self.busy:
+        if mac is None or self.busy or not self._battery_ready():
             return
         default = Path.home() / f"xm4_nvdm_{datetime.date.today():%Y%m%d}.bin"
         path, _ = QFileDialog.getSaveFileName(self, t("backup_save_title"), str(default), "NVDM (*.bin)")
@@ -355,6 +422,56 @@ class MainWindow(QMainWindow):
     def _on_backup_failed(self, error: str) -> None:
         self._reset_progress()
         QMessageBox.critical(self, t("error"), t("backup_failed", error=error))
+
+    def _start_compare(self) -> None:
+        mac = self.mac
+        if mac is None or self.busy or not self._battery_ready():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, t("compare_select"), str(Path.home()), "NVDM (*.bin)")
+        if not path:
+            return
+
+        def work(report: Reporter):
+            with KeepAwake("Comparing headphone settings"):
+                return compare_backup(mac, Path(path), report)
+
+        self._run("compare", work, self._on_compare_done, self._on_compare_failed, self._on_cancelled)
+
+    def _on_compare_done(self, result: Comparison) -> None:
+        self._reset_progress()
+        summary = t("compare_summary", unchanged=result.unchanged, changed=len(result.changed),
+                    added=len(result.added), removed=len(result.removed))
+        title = t("compare_reference", name=result.reference.name)
+        lines = []
+        for label, keys in (("compare_changed", result.changed), ("compare_added", result.added),
+                            ("compare_removed", result.removed)):
+            if keys:
+                lines += [t(label), *(f"  {group}/{name}" for group, name in keys), ""]
+        body = "\n".join(lines).rstrip() or t("compare_equal")
+        self.append_log("\n".join((title, summary, body)))
+
+        dialog = QDialog(self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.setWindowTitle(t("compare_result"))
+        layout = QVBoxLayout(dialog)
+        heading = QLabel()
+        heading.setTextFormat(Qt.TextFormat.PlainText)
+        heading.setText(title + "\n" + summary)
+        heading.setWordWrap(True)
+        layout.addWidget(heading)
+        details = QPlainTextEdit()
+        details.setReadOnly(True)
+        details.setPlainText(body)
+        layout.addWidget(details)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+        buttons.accepted.connect(dialog.accept)
+        layout.addWidget(buttons)
+        dialog.resize(520, 300 if lines else 180)
+        dialog.open()
+
+    def _on_compare_failed(self, error: str) -> None:
+        self._reset_progress()
+        QMessageBox.critical(self, t("error"), t("compare_failed", error=error))
 
     # ---------- firmware ----------
 
@@ -451,7 +568,7 @@ class MainWindow(QMainWindow):
     def _cancel(self) -> None:
         if self.worker is None:
             return
-        answer = QMessageBox.question(self, t("cancel"), t("cancel_confirm"),
+        answer = QMessageBox.question(self, t("cancel"), t("compare_cancel" if self.busy == "compare" else "cancel_confirm"),
                                       QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                       QMessageBox.StandardButton.No)
         if answer == QMessageBox.StandardButton.Yes and self.worker is not None:
@@ -462,19 +579,14 @@ class MainWindow(QMainWindow):
 
     def _reset_progress(self) -> None:
         self.stage_label.setText("")
-        self.stage_label.setVisible(False)
+        self.progress_panel.hide()
         self.eta_label.setText("")
-        self.eta_label.setVisible(False)
         self.progress_bar.setValue(0)
-        self.progress_bar.setVisible(False)
         self.cancel_btn.setEnabled(True)
 
     def _on_progress(self, p: Progress) -> None:
-        if self.busy not in ("flash", "backup"):
+        if self.busy not in ("flash", "backup", "compare"):
             return
-        self.progress_bar.setVisible(True)
-        self.stage_label.setVisible(True)
-        self.eta_label.setVisible(True)
         if self.busy == "flash" and p.stage in FLASH_STAGES:
             n = FLASH_STAGES.index(p.stage) + 1
             self.stage_label.setText(t("step", n=n, total=len(FLASH_STAGES), name=t(f"stage_{p.stage}")))
@@ -494,18 +606,71 @@ class MainWindow(QMainWindow):
             self.eta_label.setText(t("eta", speed=p.bytes_per_s / 1024, left=format_duration(left)))
         else:
             self.eta_label.setText("")
+        self.eta_label.setVisible(bool(self.eta_label.text()))
+        self.progress_panel.show()
 
     # ---------- log ----------
 
+    def _screen_height(self) -> int:
+        return self.screen().availableGeometry().height() - 40
+
+    def _compact_height(self) -> int:
+        margins = self.centralWidget().layout().contentsMargins()
+        width = max(self.controls_panel.width(), self.minimumWidth())
+        panel_layout = self.controls_panel.layout()
+        controls_height = max(panel_layout.sizeHint().height(), panel_layout.totalHeightForWidth(width))
+        progress_height = 0 if self.progress_panel.isHidden() else (
+            self.progress_panel.sizeHint().height() + self.centralWidget().layout().spacing()
+        )
+        return min(self._screen_height(), progress_height + controls_height + self.splitter.widget(1).sizeHint().height()
+                   + self.splitter.handleWidth() + margins.top() + margins.bottom())
+
+    def _fit_collapsed(self) -> None:
+        if not self.log_toggle.isChecked() and not self.isMaximized() and not self.isFullScreen():
+            height = self._compact_height()
+            self.setMaximumHeight(height)
+            self.resize(self.width(), height)
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.LayoutRequest and obj in (self.controls_panel, self.centralWidget()):
+            QTimer.singleShot(0, self._fit_collapsed)
+        return super().eventFilter(obj, event)
+
     def _toggle_log(self, shown: bool) -> None:
+        pane = self.splitter.widget(1)
+        if not shown:
+            self.expanded_sizes = self.splitter.sizes()
+            self.expanded_height = self.height()
+        self.copy_btn.setVisible(shown)
         self.log_view.setVisible(shown)
         self.log_toggle.setArrowType(Qt.ArrowType.DownArrow if shown else Qt.ArrowType.RightArrow)
+        pane.layout().activate()
+        if shown:
+            self.setMaximumHeight(16777215)
+            pane.setMaximumHeight(16777215)  # Qt's QWIDGETSIZE_MAX
+            self.log_view.setMinimumHeight(120)
+            controls_height = self.controls_panel.sizeHint().height()
+            if not self.isMaximized() and not self.isFullScreen():
+                target = self.expanded_height or controls_height + 355
+                self.resize(self.width(), min(target, self._screen_height()))
+            available = self.splitter.height() - self.splitter.handleWidth()
+            top = min(controls_height, max(1, available - 270))
+            self.splitter.setSizes(self.expanded_sizes or [top, available - top])
+        else:
+            pane.setMaximumHeight(pane.sizeHint().height())
+            self._fit_collapsed()
+
+    def _log_text(self) -> str:
+        return mask_mac("\n".join(self.log_lines)) + "\n"
+
+    def _copy_log(self) -> None:
+        QApplication.clipboard().setText(self._log_text())
 
     def _save_log(self) -> None:
         default = Path.home() / f"xm4_gui_{datetime.datetime.now():%Y%m%d_%H%M%S}.log"
         path, _ = QFileDialog.getSaveFileName(self, t("save_log_title"), str(default), "Log (*.log *.txt)")
         if path:
-            Path(path).write_text(mask_mac("\n".join(self.log_lines)) + "\n", encoding="utf-8")
+            Path(path).write_text(self._log_text(), encoding="utf-8")
 
     # ---------- window events ----------
 
@@ -518,7 +683,7 @@ class MainWindow(QMainWindow):
         self.load_firmware(Path(event.mimeData().urls()[0].toLocalFile()))
 
     def closeEvent(self, event) -> None:
-        if self.busy in ("flash", "backup"):
+        if self.busy in ("flash", "backup", "compare"):
             QMessageBox.warning(self, t("warning"), t("busy_close"))
             event.ignore()
             return
