@@ -21,8 +21,8 @@ The CUSTOM behaviour above applies when the button is assigned to Ambient Sound 
    shasum -a 256 WH-1000XM4_3.0.1_no-anc_off-ambient_experimental.bin
    ```
 
-2. Before every operation, disconnect the headset from Sony Sound Connect, the phone and all other devices. Keep it connected over Bluetooth only to this Mac. Save an NVDM backup. Select the downloaded image in the firmware panel. For any of the three experimental BIN files, verify the checksum and enable **Allow unknown images**.
-3. After any reflash the headset reboots and flashes blue. This is normal. Wait for the utility to finish, reconnect to the Mac, then check the version and the behaviour of the chosen image. Bluetooth recovery following a failed boot remains unverified.
+2. Before every operation, disconnect the headset from Sony Sound Connect, the phone and all other devices. Keep it connected over Bluetooth only to the computer running XM4 Controls. Save an NVDM backup. Select the downloaded image in the firmware panel. For any of the three experimental BIN files, verify the checksum and enable **Allow unknown images**.
+3. After any reflash the headset reboots and flashes blue. This is normal. Wait for the utility to finish, reconnect to the computer, then check the version and the behaviour of the chosen image. Bluetooth recovery following a failed boot remains unverified.
 
 If you downloaded all four BIN files and `SHA256SUMS` to the same folder, you can verify them together.
 
