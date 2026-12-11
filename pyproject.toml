@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xm4gui"
-version = "1.3.5"
+version = "1.3.6"
 description = "Desktop GUI for Sony WH-1000XM4: firmware update and NVDM backup over Bluetooth"
 readme = "README.md"
 requires-python = ">=3.10"

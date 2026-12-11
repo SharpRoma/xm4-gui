@@ -7,7 +7,7 @@ import os
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
 
 EN = {
-    "app_title": "XM4 Controls 1.3.5",
+    "app_title": "XM4 Controls 1.3.6",
     "language": "Interface language",
     "compare": "Compare with backup",
     "compare_select": "Select a reference NVDM backup",
@@ -27,7 +27,7 @@ EN = {
     "not_xm4": "The selected device does not look like a WH-1000XM4.",
     "firmware": "Firmware",
     "battery": "Battery",
-    "battery_threshold": "Minimum charge",
+    "battery_threshold": "Min. charge",
     "copy_log": "Copy log",
     "charging": "charging",
     "unknown": "—",
@@ -94,7 +94,7 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 1.3.5",
+    "app_title": "XM4 Controls 1.3.6",
     "language": "Язык интерфейса",
     "compare": "Сравнить с бэкапом",
     "compare_select": "Выберите исходный бэкап NVDM",
@@ -114,7 +114,7 @@ RU = {
     "not_xm4": "Выбранное устройство не похоже на WH-1000XM4.",
     "firmware": "Прошивка",
     "battery": "Батарея",
-    "battery_threshold": "Минимальный заряд",
+    "battery_threshold": "Мин. заряд",
     "copy_log": "Копировать журнал",
     "charging": "заряжается",
     "unknown": "—",

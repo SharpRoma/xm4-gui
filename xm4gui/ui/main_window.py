@@ -211,16 +211,20 @@ class MainWindow(QMainWindow):
         threshold_row.setContentsMargins(2, 0, 0, 0)
         self.threshold.setFrame(False)
         threshold_row.addWidget(self.threshold)
+        details = QHBoxLayout()
+        details.setSpacing(16)
         for key, field in (("firmware", self.fw_label), ("battery", self.battery_label),
                            ("battery_threshold", self.threshold)):
             caption = QLabel()
             caption.setBuddy(field)
             self._bind_text(caption.setText, key, ":")
             line = QHBoxLayout()
+            line.setSpacing(4)
             line.addWidget(caption)
             line.addWidget(threshold_frame if field is self.threshold else field)
-            line.addStretch()
-            lay.addLayout(line)
+            details.addLayout(line)
+        details.addStretch()
+        lay.addLayout(details)
 
         self.headset_msg = QLabel()
         self.headset_msg.setWordWrap(True)
