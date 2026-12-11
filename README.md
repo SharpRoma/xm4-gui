@@ -1,6 +1,8 @@
 # XM4 Controls
 
-Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui). [English below](#english).
+Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui).
+
+[English below](#english).
 
 **[Скачать XM4 Controls 0.1.4 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.4/XM4-Controls-0.1.4-macOS.zip)**
 
