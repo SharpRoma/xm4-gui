@@ -2,7 +2,7 @@
 
 Утилита для **Sony WH-1000XM4**. Показывает версию прошивки и заряд, устанавливает выбранный образ по Bluetooth, сохраняет калибровку и настройки наушников и сравнивает их после обновления. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui). [English below](#english).
 
-**[Скачать XM4 Controls 0.1.4 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.4/XM4-Controls-0.1.4-macOS.zip)** · [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
+**[Скачать XM4 Controls 0.1.4 для macOS](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.3/XM4-Controls-0.1.4-macOS.zip)** · [Файлы прошивки 3.0.1 и SHA-256](firmware/3.0.1/)
 
 ![Интерфейс XM4 Controls 0.1.4 на русском. Видны версия, заряд, порог для операций и отдельный раздел NVDM.](docs/screenshot-ru.png)
 
@@ -37,7 +37,7 @@
 
 ## English
 
-XM4 Controls installs firmware over Bluetooth and backs up and compares calibration and settings for the **Sony WH-1000XM4**. Download the [macOS release](https://github.com/SharpRoma/xm4-gui/releases/tag/v0.1.4) and unzip the app into Applications. The bundle contains Apple Silicon and Intel executables, uses an ad-hoc signature and requires Bluetooth access.
+XM4 Controls installs firmware over Bluetooth and backs up and compares calibration and settings for the **Sony WH-1000XM4**. Download the [macOS release](https://github.com/SharpRoma/xm4-gui/releases/tag/v0.1.3) and unzip the app into Applications. The bundle contains Apple Silicon and Intel executables, uses an ad-hoc signature and requires Bluetooth access.
 
 ![XM4 Controls 0.1.4 in English, with headset status, NVDM actions and firmware selection.](docs/screenshot-en.png)
 
