@@ -68,7 +68,7 @@ def test_low_battery_blocks_flash(window, tmp_path, monkeypatch):
 def test_same_version_is_only_a_warning(window, tmp_path, monkeypatch):
     window.load_firmware(known_file(tmp_path, monkeypatch, "2.5.0"))
     assert window.flash_btn.isEnabled()
-    assert "#c0392b" in window.checks["check_version"][0].styleSheet()
+    assert "#e6ad19" in window.checks["check_version"][0].styleSheet()
 
 
 def test_progress_disables_cancel_at_commit(window):
@@ -270,3 +270,28 @@ def test_status_columns_and_firmware_filename_wrap(window, qtbot, tmp_path):
         assert label.height() >= 3 * label.fontMetrics().height()
         assert label.y() == window.firmware_link.y()
         assert label.geometry().right() < window.firmware_link.x()
+
+def test_unknown_file_warning_and_status_panel(window, qtbot, tmp_path):
+    window.show()
+    picker = window.file_label
+    checkbox = window.allow_unknown
+    assert picker.parentWidget() is checkbox.parentWidget()
+    assert checkbox.y() >= picker.geometry().bottom()
+    dot, caption = window.checks["check_file"]
+    panel = caption.parentWidget()
+    assert panel is not checkbox.parentWidget()
+    assert all(label.parentWidget() is panel for _, label in window.checks.values())
+    assert caption.accessibleDescription() == "Condition not met"
+    path = tmp_path / "custom.bin"
+    path.write_bytes(b"custom")
+    window.load_firmware(path)
+    assert "#e6ad19" in dot.styleSheet()
+    assert caption.accessibleDescription() == "Warning"
+    assert not window.flash_btn.isEnabled()
+    checkbox.setChecked(True)
+    window._update_controls()
+    assert window.flash_btn.isEnabled()
+    assert caption.accessibleDescription() == "Warning"
+    window.language_picker.setCurrentText("RU")
+    assert panel.title() == "Статусы"
+    assert caption.accessibleDescription() == "Предупреждение"

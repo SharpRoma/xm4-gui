@@ -31,6 +31,46 @@ FLASH_STAGES = ["connect", "erase", "program", "verify", "commit", "reconnect"]
 EXPECTED_KB_PER_S = 2.7
 
 
+STATUS_COLORS = {"status_yes": "#27ae60", "status_warning": "#e6ad19", "status_no": "#c0392b"}
+
+PANEL_STYLE = """
+    QGroupBox {
+        background-color: rgba(128, 128, 128, 18);
+        border: 1px solid rgba(128, 128, 128, 52);
+        border-radius: 6px;
+        margin-top: 9px;
+        padding: 6px 4px 2px;
+    }
+    QGroupBox::title {
+        subcontrol-origin: margin;
+        subcontrol-position: top left;
+        left: 10px;
+        padding: 0 3px;
+    }
+    QPushButton, QToolButton {
+        background-color: palette(button);
+        color: palette(button-text);
+        border: 1px solid palette(mid);
+        border-radius: 6px;
+        padding: 3px 8px;
+    }
+    QPushButton:pressed, QToolButton:pressed, QToolButton:checked {
+        background-color: palette(midlight);
+    }
+    QPushButton:disabled, QToolButton:disabled { color: palette(mid); }
+    QPushButton:focus, QToolButton:focus, QPlainTextEdit:focus {
+        border: 1px solid palette(highlight);
+    }
+    QFrame#thresholdFrame, QPlainTextEdit {
+        background-color: palette(base);
+        border: 1px solid palette(mid);
+        border-radius: 6px;
+        padding: 2px 4px;
+    }
+
+"""
+
+
 class FileNameLabel(QLabel):
     # QLabel's default word wrapping clips long filenames without spaces.
     flags = Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWrapAnywhere
@@ -79,6 +119,7 @@ class MainWindow(QMainWindow):
         self.expanded_sizes: list[int] = []
 
         central = QWidget()
+        central.setStyleSheet(PANEL_STYLE)
         root = QVBoxLayout(central)
         self.controls_panel = QWidget()
         controls = QVBoxLayout(self.controls_panel)
@@ -87,6 +128,7 @@ class MainWindow(QMainWindow):
         controls.addWidget(self._build_headset_box())
         controls.addWidget(self._build_nvdm_box())
         controls.addWidget(self._build_update_box())
+        controls.addWidget(self._build_status_box())
         scroll = QScrollArea()
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidgetResizable(True)
@@ -163,6 +205,12 @@ class MainWindow(QMainWindow):
             threshold = DEFAULT_MIN_BATTERY
         self.threshold.setValue(threshold if 0 <= threshold <= 100 else DEFAULT_MIN_BATTERY)
         self.threshold.valueChanged.connect(self._set_threshold)
+        threshold_frame = QFrame()
+        threshold_frame.setObjectName("thresholdFrame")
+        threshold_row = QHBoxLayout(threshold_frame)
+        threshold_row.setContentsMargins(2, 0, 0, 0)
+        self.threshold.setFrame(False)
+        threshold_row.addWidget(self.threshold)
         for key, field in (("firmware", self.fw_label), ("battery", self.battery_label),
                            ("battery_threshold", self.threshold)):
             caption = QLabel()
@@ -170,7 +218,7 @@ class MainWindow(QMainWindow):
             self._bind_text(caption.setText, key, ":")
             line = QHBoxLayout()
             line.addWidget(caption)
-            line.addWidget(field)
+            line.addWidget(threshold_frame if field is self.threshold else field)
             line.addStretch()
             lay.addLayout(line)
 
@@ -224,17 +272,39 @@ class MainWindow(QMainWindow):
         self.firmware_link.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         file_row.addWidget(self.firmware_link, 0, Qt.AlignmentFlag.AlignTop)
         lay.addLayout(file_row)
-        self.identity_label = QLabel()
-        bold = QFont()
-        bold.setBold(True)
-        self.identity_label.setFont(bold)
-        lay.addWidget(self.identity_label)
-
         self.allow_unknown = QCheckBox(box)
         self._bind_text(self.allow_unknown.setText, "allow_unknown")
         self.allow_unknown.setStyleSheet("color: #c0392b;")
         # Use the same layout origin and native indicator/text columns in every row.
         self.allow_unknown.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+        self.allow_unknown.clicked.connect(self._on_allow_unknown)
+        lay.addWidget(self.allow_unknown)
+        self.identity_label = QLabel()
+        bold = QFont()
+        bold.setBold(True)
+        self.identity_label.setFont(bold)
+        self.identity_label.hide()
+        lay.addWidget(self.identity_label)
+
+
+        row = QHBoxLayout()
+        self.flash_btn = QPushButton()
+        self._bind_text(self.flash_btn.setText, "flash")
+        self.flash_btn.setDefault(True)
+        self.flash_btn.clicked.connect(self._start_flash)
+        self.cancel_btn = QPushButton()
+        self._bind_text(self.cancel_btn.setText, "cancel")
+        self.cancel_btn.clicked.connect(self._cancel)
+        row.addWidget(self.flash_btn, 1)
+        row.addWidget(self.cancel_btn)
+        lay.addLayout(row)
+
+        return box
+
+    def _build_status_box(self) -> QGroupBox:
+        box = QGroupBox()
+        self._bind_text(box.setTitle, "statuses")
+        lay = QVBoxLayout(box)
         option = QStyleOptionButton()
         self.allow_unknown.initStyleOption(option)
         option.rect.setSize(self.allow_unknown.sizeHint())
@@ -258,21 +328,6 @@ class MainWindow(QMainWindow):
             row.addWidget(dot, 0, Qt.AlignmentFlag.AlignVCenter)
             row.addWidget(caption, 1)
             lay.addLayout(row)
-
-        self.allow_unknown.clicked.connect(self._on_allow_unknown)
-        lay.addWidget(self.allow_unknown)
-
-        row = QHBoxLayout()
-        self.flash_btn = QPushButton()
-        self._bind_text(self.flash_btn.setText, "flash")
-        self.flash_btn.setDefault(True)
-        self.flash_btn.clicked.connect(self._start_flash)
-        self.cancel_btn = QPushButton()
-        self._bind_text(self.cancel_btn.setText, "cancel")
-        self.cancel_btn.clicked.connect(self._cancel)
-        row.addWidget(self.flash_btn, 1)
-        row.addWidget(self.cancel_btn)
-        lay.addLayout(row)
 
         return box
 
@@ -360,23 +415,34 @@ class MainWindow(QMainWindow):
         self.flash_btn.setEnabled(idle and not self._flash_blockers())
         self.cancel_btn.setVisible(self.busy in ("flash", "backup", "compare"))
 
-        same_version = connected and self.fw_known is not None and self.fw_known.version == self.status.firmware
+        file_state, file_text = "status_no", t("fw_none")
+        version_state, version_text = "status_warning", t("version_unavailable")
+        if self.fw_known:
+            file_state, file_text = "status_yes", t("check_file")
+            if connected:
+                if self.fw_known.version == self.status.firmware:
+                    version_text = t("check_same_version")
+                else:
+                    version_state, version_text = "status_yes", t("check_version")
+        elif self.fw_bytes is not None:
+            file_state, file_text = "status_warning", t("file_unrecognized")
+
         marks = {
-            "check_connected": connected,
-            "check_battery": self._battery_ready(),
-            "check_file": self.fw_known is not None,
-            "check_version": connected and self.fw_known is not None and not same_version,
-            "check_backup": self.backup_done,
+            "check_connected": ("status_yes" if connected else "status_no", t("check_connected")),
+            "check_battery": ("status_yes" if self._battery_ready() else "status_no",
+                              t("check_battery", min=self.threshold.value())),
+            "check_file": (file_state, file_text),
+            "check_version": (version_state, version_text),
+            "check_backup": ("status_yes" if self.backup_done else "status_warning",
+                             t("check_backup" if self.backup_done else "backup_missing")),
         }
-        for key, ok in marks.items():
-            color = "#27ae60" if ok else "#c0392b"
-            text = t(key, min=self.threshold.value()) if key == "check_battery" else t(key)
-            if key == "check_version" and same_version:
-                text = t("check_same_version")
+        for key, (state, text) in marks.items():
+            color = STATUS_COLORS[state]
             dot, caption = self.checks[key]
             dot.setStyleSheet(f"background-color: {color}; border-radius: {dot.width() / 2:g}px;")
             caption.setText(text)
-            caption.setAccessibleDescription(t("status_yes" if ok else "status_no"))
+            caption.setAccessibleDescription(t(state))
+            dot.setToolTip(t(state))
 
     def _show_status(self) -> None:
         s = self.status
@@ -591,12 +657,13 @@ class MainWindow(QMainWindow):
         if self.fw_path is None:
             self.file_label.setText(t("fw_none"))
             return
+        self.identity_label.show()
         if self.fw_known:
             self.identity_label.setText(t("fw_known", model=self.fw_known.model, version=self.fw_known.version))
             self.identity_label.setStyleSheet("color: #27ae60;")
         else:
             self.identity_label.setText(t("fw_unknown"))
-            self.identity_label.setStyleSheet("color: #c0392b;")
+            self.identity_label.setStyleSheet("color: palette(text);")
 
     def _on_allow_unknown(self, checked: bool) -> None:
         if checked:

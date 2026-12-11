@@ -7,7 +7,7 @@ import os
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
 
 EN = {
-    "app_title": "XM4 Controls 1.3.4",
+    "app_title": "XM4 Controls 1.3.5",
     "language": "Interface language",
     "compare": "Compare with backup",
     "compare_select": "Select a reference NVDM backup",
@@ -47,10 +47,15 @@ EN = {
     "where_fw_url": "https://github.com/SharpRoma/xm4-gui#firmware-images",
     "fw_none": "No file selected",
     "fw_known": "Official {model} firmware {version} ●",
-    "fw_unknown": "Unknown file ● (not an official WH-1000XM4 image)",
+    "fw_unknown": "Unknown file (not an official WH-1000XM4 image)",
     "fw_read_failed": "Could not read the file: {error}",
     "allow_unknown": "Allow unknown images (dangerous)",
     "allow_unknown_confirm": "Flashing a file that is not a known official image can brick the headphones. Enable anyway?",
+    "statuses": "Status",
+    "status_warning": "Warning",
+    "version_unavailable": "Version comparison unavailable",
+    "file_unrecognized": "Image not recognized as official",
+    "backup_missing": "Calibration backup recommended",
     "status_yes": "Condition met",
     "status_no": "Condition not met",
     "check_connected": "Headphones connected",
@@ -89,7 +94,7 @@ EN = {
 }
 
 RU = {
-    "app_title": "XM4 Controls 1.3.4",
+    "app_title": "XM4 Controls 1.3.5",
     "language": "Язык интерфейса",
     "compare": "Сравнить с бэкапом",
     "compare_select": "Выберите исходный бэкап NVDM",
@@ -129,10 +134,15 @@ RU = {
     "where_fw_url": "https://github.com/SharpRoma/xm4-gui#образы-прошивки",
     "fw_none": "Файл не выбран",
     "fw_known": "Официальная прошивка {model} {version} ●",
-    "fw_unknown": "Неизвестный файл ● (не официальный образ WH-1000XM4)",
+    "fw_unknown": "Неизвестный файл (не официальный образ WH-1000XM4)",
     "fw_read_failed": "Не удалось прочитать файл: {error}",
     "allow_unknown": "Разрешить неизвестные образы (опасно)",
     "allow_unknown_confirm": "Прошивка файла, который не является известным официальным образом, может превратить наушники в кирпич. Всё равно включить?",
+    "statuses": "Статусы",
+    "status_warning": "Предупреждение",
+    "version_unavailable": "Сравнение версий недоступно",
+    "file_unrecognized": "Образ не распознан как официальный",
+    "backup_missing": "Рекомендуется сделать резервную копию калибровки",
     "status_yes": "Условие выполнено",
     "status_no": "Условие не выполнено",
     "check_connected": "Наушники подключены",

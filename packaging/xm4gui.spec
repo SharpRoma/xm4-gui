@@ -35,7 +35,7 @@ if sys.platform == "darwin":
         icon=icon,
         bundle_identifier="local.xm4gui.controls",
         info_plist={
-            "CFBundleShortVersionString": "1.3.4",
+            "CFBundleShortVersionString": "1.3.5",
             "NSBluetoothAlwaysUsageDescription": "XM4 Firmware Tool talks to your Sony WH-1000XM4 over Bluetooth to read its status, back up its calibration and install firmware.",
             "NSHighResolutionCapable": True,
         },
