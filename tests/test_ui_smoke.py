@@ -295,3 +295,33 @@ def test_unknown_file_warning_and_status_panel(window, qtbot, tmp_path):
     window.language_picker.setCurrentText("RU")
     assert panel.title() == "Статусы"
     assert caption.accessibleDescription() == "Предупреждение"
+
+
+def test_log_highlights_events_and_keeps_copy_plain(window, qtbot):
+    from PySide6.QtGui import QColor, QPalette
+    from PySide6.QtWidgets import QApplication
+
+    window.log_toggle.click()
+    messages = [("error", "Traceback:\n    TimeoutError: <timeout>"),
+                ("info", "ordinary line mentioning error"),
+                ("warning", "Unknown firmware image"),
+                ("success", "Integrity check passed.")]
+    for level, text in messages:
+        window.append_log(text, level)
+    view = window.log_view
+    doc = view.document()
+
+    def colors():
+        return [r[0].format.foreground().color().name() if r else None for r in
+                (doc.findBlockByNumber(i).layout().formats()
+                 for i in range(doc.blockCount() - 5, doc.blockCount()))]
+
+    for background, expected in (("#ffffff", ["#ad302e", "#ad302e", None, "#856000", "#197144"]),
+                                 ("#202020", ["#ff8e88", "#ff8e88", None, "#f0c75e", "#73d79d"])):
+        palette = view.palette()
+        palette.setColor(QPalette.ColorRole.Base, QColor(background))
+        view.setPalette(palette)
+        qtbot.waitUntil(lambda: colors() == expected)
+    window.copy_btn.click()
+    assert QApplication.clipboard().text() == view.toPlainText() + "\n"
+    assert "    TimeoutError: <timeout>" in view.toPlainText()

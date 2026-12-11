@@ -19,9 +19,10 @@ from xm4_optimizer.firmware import KnownFirmware, identify_firmware
 from ..engine import device
 from ..engine.backup import backup_nvdm
 from ..engine.compare import Comparison, compare_backup
-from ..engine.events import Progress, Reporter
+from ..engine.events import LogLevel, Progress, Reporter
 from ..engine.flash import FlashResult, flash_firmware
 from ..engine.keepawake import KeepAwake
+from .log_view import LogView
 from .strings import format_duration, set_language, t
 from .workers import Worker
 
@@ -373,7 +374,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.copy_btn)
         row.addWidget(save)
         lay.addLayout(row)
-        self.log_view = QPlainTextEdit()
+        self.log_view = LogView()
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(5000)
         self.log_view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
@@ -463,7 +464,7 @@ class MainWindow(QMainWindow):
              on_failure: Callable[[str], None], on_cancel: Optional[Callable[[], None]] = None) -> None:
         self.busy = kind
         worker = Worker(fn, self)
-        worker.log.connect(self.append_log)
+        worker.log_entry.connect(self.append_log)
         worker.progress.connect(self._on_progress)
         worker.succeeded.connect(on_success)
         worker.failed.connect(on_failure)
@@ -479,12 +480,12 @@ class MainWindow(QMainWindow):
         self.worker = None
         self._update_controls()
 
-    def append_log(self, text: str) -> None:
+    def append_log(self, text: str, level: LogLevel = "info") -> None:
         stamp = datetime.datetime.now().strftime("%H:%M:%S")
         for line in text.splitlines() or [""]:
             entry = f"{stamp}  {line}"
             self.log_lines.append(entry)
-            self.log_view.appendPlainText(entry)
+            self.log_view.append_entry(entry, level)
 
     # ---------- headset ----------
 
@@ -505,10 +506,10 @@ class MainWindow(QMainWindow):
             if target:
                 try:
                     status = device.read_status(target)
-                    report.log(f"Status: firmware {status.firmware}, battery {status.battery}%")
+                    report.log(f"Status: firmware {status.firmware}, battery {status.battery}%", "success")
                 except Exception as e:
                     error = str(e)
-                    report.log(f"Status query failed: {e}")
+                    report.log(f"Status query failed: {e}", "error")
             return devices, target, status, error
 
         self._run("status", work, self._on_refreshed, self._on_status_failed)
@@ -609,7 +610,7 @@ class MainWindow(QMainWindow):
             if keys:
                 lines += [t(label), *(f"  {group}/{name}" for group, name in keys), ""]
         body = "\n".join(lines).rstrip() or t("compare_equal")
-        self.append_log("\n".join((title, summary, body)))
+        self.append_log("\n".join((title, summary, body)), "warning" if lines else "success")
 
         dialog = QDialog(self)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -654,7 +655,8 @@ class MainWindow(QMainWindow):
         self.file_label.setText(f"{path.name}  ({len(data):,} B)")
         self._show_firmware()
         self.append_log(f"Selected {path} ({len(data):,} bytes): "
-                        f"{'official ' + self.fw_known.version if self.fw_known else 'unknown image'}")
+                        f"{'official ' + self.fw_known.version if self.fw_known else 'unknown image'}",
+                        "success" if self.fw_known else "warning")
         self._update_controls()
 
     def _show_firmware(self) -> None:
@@ -705,10 +707,10 @@ class MainWindow(QMainWindow):
                 report.log("Waiting for the headset to reboot and reconnect...")
                 try:
                     status = device.wait_for_reconnect(mac, Reporter(log=report.log))
-                    report.log(f"Reconnected: firmware {status.firmware}")
+                    report.log(f"Reconnected: firmware {status.firmware}", "success")
                     return result, status, None
                 except Exception as e:
-                    report.log(f"Reconnect failed: {e}")
+                    report.log(f"Reconnect failed: {e}", "error")
                     return result, None, str(e)
 
         self._run("flash", work, self._on_flash_done, self._on_flash_failed, self._on_cancelled)
@@ -821,10 +823,10 @@ class MainWindow(QMainWindow):
             self.log_view.setMinimumHeight(120)
             controls_height = self.controls_panel.sizeHint().height()
             if not self.isMaximized() and not self.isFullScreen():
-                target = self.expanded_height or controls_height + 355
+                target = self.expanded_height or controls_height + 284
                 self.resize(self.width(), min(target, self._screen_height()))
             available = self.splitter.height() - self.splitter.handleWidth()
-            top = min(controls_height, max(1, available - 270))
+            top = min(controls_height, max(1, available - 213))
             self.splitter.setSizes(self.expanded_sizes or [top, available - top])
         else:
             pane.setMaximumHeight(pane.sizeHint().height())

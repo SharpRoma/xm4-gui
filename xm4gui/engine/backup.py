@@ -105,7 +105,7 @@ class _BlockResponses:
     def log_bridge(self, phase: str) -> None:
         if self.monitor is not None:
             snapshot = self.monitor.snapshot(self.previous_bytes + len(self.raw))
-            self.report.log(f"Bridge [{phase}] {self.label}: {snapshot}")
+            self.report.log(f"Bridge [{phase}] {self.label}: {snapshot}", "warning" if phase == "pause" else "error")
 
     @property
     def position(self) -> str:
@@ -131,7 +131,7 @@ class _BlockResponses:
                 length = struct.unpack_from("<H", self.raw, self.offset + 2)[0]
                 if length < 3:
                     msg = f"{self.position}: length={length}, frame={4 + length}, status=missing."
-                    self.report.log(msg)
+                    self.report.log(msg, "error")
                     raise BackupError(msg)
                 if available < 7:
                     return
@@ -143,9 +143,9 @@ class _BlockResponses:
                           f"kind=0x{kind:02X}, command=0x{command:04X}")
                 if command != 0x0403 or kind not in (0x5B, 0x5D):
                     msg = f"{header}, status=unknown (unexpected message)."
-                    self.report.log(msg)
+                    self.report.log(msg, "error")
                     raise BackupError(msg)
-                self.report.log(f"{header}, status=0x{status:02X}.")
+                self.report.log(f"{header}, status=0x{status:02X}.", "error" if status or size != FRAME_SIZE else "info")
                 if status:
                     raise BackupError(f"{self.position}: RACE read error, status=0x{status:02X}.")
                 if size != FRAME_SIZE:
@@ -167,7 +167,7 @@ def _receive_chunk(channel: socket.socket, remaining: int, responses: _BlockResp
     except TimeoutError:
         elapsed = monotonic() - start
         report.log(f"{responses.label}: no data for {elapsed:.1f} s; "
-                   f"waiting on the same connection (limit {MAX_READ_PAUSE_S:g} s). {responses.waiting_for()}")
+                   f"waiting on the same connection (limit {MAX_READ_PAUSE_S:g} s). {responses.waiting_for()}", "warning")
 
     responses.log_bridge("pause")
     try:
@@ -183,7 +183,7 @@ def _receive_chunk(channel: socket.socket, remaining: int, responses: _BlockResp
                 continue
             if chunk:
                 report.log(f"{responses.label}: data resumed after "
-                           f"{monotonic() - start:.1f} s ({len(chunk)} response bytes).")
+                           f"{monotonic() - start:.1f} s ({len(chunk)} response bytes).", "success")
             return chunk
     finally:
         channel.settimeout(PAUSE_NOTICE_S)
@@ -213,7 +213,7 @@ def read_nvdm(bd_addr: str, report: Optional[Reporter] = None, peb_count: int = 
                 pass
             log("Headset switched to update mode.")
         except Exception as e:
-            log(f"Warning: MDR handshake failed ({e}); trying RACE directly")
+            log(f"Warning: MDR handshake failed ({e}); trying RACE directly", "warning")
 
         log(f"Connecting to RACE on RFCOMM channel {RACE_CHANNEL}...")
         bridge = os.environ.get("XM4_BACKUP_BRIDGE_BIN")
@@ -251,18 +251,18 @@ def read_nvdm(bd_addr: str, report: Optional[Reporter] = None, peb_count: int = 
                     received = responses.addresses[-1]
                     if received != addr:
                         summary = responses.page_summary()
-                        log(summary)
+                        log(summary, "error")
                         raise BackupError(
                             f"{responses.label}, page {pg}: expected address 0x{addr:08X}, "
                             f"received 0x{received:08X}. {summary}")
                     if peb_idx * PAGES_PER_PEB + pg == 256:
-                        log(f"Verified response 256: address 0x{addr:08X}.")
+                        log(f"Verified response 256: address 0x{addr:08X}.", "success")
 
             except TimeoutError as exc:
                 responses.log_bridge("timeout")
                 position = f"{responses.waiting_for()}\n" if operation != "sending the request" else ""
                 page_summary = responses.page_summary()
-                log(page_summary)
+                log(page_summary, "error")
                 raise BackupError(
                     f"Timed out {operation} for block {peb_idx + 1} of {peb_count}, "
                     f"page {pg}, address 0x{addr:08X}.\n{position}"
@@ -278,7 +278,7 @@ def read_nvdm(bd_addr: str, report: Optional[Reporter] = None, peb_count: int = 
 
             elapsed = max(time.time() - t0, 0.001)
             report.progress(Progress("backup", peb_idx + 1, peb_count, len(dump) / elapsed))
-        log(f"Read {len(dump) // 1024} KB in {time.time() - t0:.1f}s")
+        log(f"Read {len(dump) // 1024} KB in {time.time() - t0:.1f}s", "success")
         return bytes(dump)
     finally:
         try:
@@ -305,5 +305,6 @@ def backup_nvdm(bd_addr: str, output_path: Path, report: Optional[Reporter] = No
     sha256 = hashlib.sha256(data).hexdigest()
     output_path.with_name(output_path.name + ".sha256").write_text(f"{sha256}  {output_path.name}\n", encoding="utf-8")
     magic_valid = data[:4] == b"NVDM"
-    report.log(f"Saved {output_path} (SHA-256 {sha256}); header {'NVDM' if magic_valid else 'UNKNOWN'}")
+    report.log(f"Saved {output_path} (SHA-256 {sha256}); header {'NVDM' if magic_valid else 'UNKNOWN'}",
+               "success" if magic_valid else "warning")
     return BackupResult(output_path, len(data), sha256, magic_valid, time.time() - t0)
