@@ -2,6 +2,8 @@
 
 Утилита для **Sony WH-1000XM4** на macOS, Windows и Linux. Устанавливает прошивку по Bluetooth, сохраняет бэкап NVDM, сравнивает активные записи и восстанавливает выбранные настройки наушников. Форк [XM4 Firmware Tool](https://github.com/lonelyversemaker/xm4-gui).
 
+Форк доработан SharpRoma при участии OpenAI Codex.
+
 **[English below](#english)**
 
 **Скачать XM4 Controls 0.1.5** · [macOS (Intel / Apple Silicon)](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.5/XM4-Controls-0.1.5-macOS.zip) · [Windows x64](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.5/XM4-Controls-0.1.5-Windows-x64.zip) · [Linux x86_64](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.5/XM4-Controls-0.1.5-Linux-x86_64.tar.gz)
@@ -61,6 +63,8 @@ NVDM хранит калибровку, настройки и данные со�
 ## English
 
 XM4 Controls installs firmware over Bluetooth, backs up and compares NVDM, and restores selected settings on **Sony WH-1000XM4** headphones. Packages are available for macOS, Windows and Linux.
+
+This fork was developed further by SharpRoma with help from OpenAI Codex.
 
 **Download XM4 Controls 0.1.5** · [macOS (Intel / Apple Silicon)](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.5/XM4-Controls-0.1.5-macOS.zip) · [Windows x64](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.5/XM4-Controls-0.1.5-Windows-x64.zip) · [Linux x86_64](https://github.com/SharpRoma/xm4-gui/releases/download/v0.1.5/XM4-Controls-0.1.5-Linux-x86_64.tar.gz)
 
