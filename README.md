@@ -10,7 +10,7 @@
 
 **Перед любой операцией отключите наушники от Sony | Sound Connect и разорвите Bluetooth-соединение с телефоном и другими устройствами. Оставьте WH-1000XM4 подключёнными только к компьютеру, на котором запущена утилита.** Это относится и к чтению бэкапа, и к проверкам, в том числе при включённом подключении к двум устройствам.
 
-**0.1.5** включает функции тестовой сборки 1.4.11, в том числе выборочное восстановление и сверку настроек. Прошивка, бэкап и восстановление проверены на физических WH-1000XM4 с **macOS**. **Windows и Linux — экспериментальные сборки. Работа с реальными WH-1000XM4 на этих платформах не проверялась.** Автоматическая проверка охватывает тесты приложения и запуск упакованной программы. Русские и английские скриншоты сняты на Mac с демонстрационными данными.
+В **0.1.5** можно восстановить выбранные настройки из бэкапа и проверить их на наушниках. Прошивка, бэкап и восстановление проверены на физических WH-1000XM4 с **macOS**. **Windows и Linux — экспериментальные сборки. Работа с реальными WH-1000XM4 на этих платформах не проверялась.** Автоматическая проверка охватывает тесты приложения и запуск упакованной программы. Русские и английские скриншоты сняты на Mac с демонстрационными данными.
 
 ![Главное окно XM4 Controls 0.1.5 на русском в тёмной теме](docs/main-ru-dark-0.1.5.png)
 
@@ -68,7 +68,7 @@ XM4 Controls installs firmware over Bluetooth, backs up and compares NVDM, and r
 
 **Before every operation, disconnect the headset from Sony | Sound Connect and disconnect the phone and all other devices over Bluetooth. Keep the headset connected only to the computer running XM4 Controls.** This includes backups and read-only checks, even when multipoint is enabled.
 
-**0.1.5** includes the features of test build 1.4.11, including selective settings restore and verification. Flashing, backup and restore were tested on physical WH-1000XM4 headphones with **macOS**. **The Windows and Linux builds are experimental and have not been tested with physical WH-1000XM4 headphones.** Automated checks cover the application tests and launching the packaged executable. The screenshots show macOS with sample data.
+**0.1.5** can restore selected settings from a backup and verify them on the headset. Flashing, backup and restore were tested on physical WH-1000XM4 headphones with **macOS**. **The Windows and Linux builds are experimental and have not been tested with physical WH-1000XM4 headphones.** Automated checks cover the application tests and launching the packaged executable. The screenshots show macOS with sample data.
 
 ![XM4 Controls 0.1.5 main window in English in dark mode](docs/main-en-dark-0.1.5.png)
 
